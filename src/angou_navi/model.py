@@ -49,6 +49,7 @@ class Asset:
     system: str | None = None     # システム名(調査票・TLS調査で分かる場合)
     op_end_year: int | None = None      # この利用箇所の想定運用終了年(調査票で個別に分かる場合)
     retention_years: int | None = None  # 守るデータの保存期間(年)
+    static_rsa: bool = False      # TLSの静的RSA鍵交換(前方秘匿性なし)として見つかったもの
 
 
 @dataclass

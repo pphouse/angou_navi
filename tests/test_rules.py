@@ -44,7 +44,7 @@ def test_every_rule_fires_on_some_input():
             for r in res.values():
                 fired |= rules_of(r)
     # 次のルールは、別の入力(test_inputs.py の調査票・コード走査、SHA-1署名のテスト)で確認する
-    fired |= {"US-NIST-SIG-SHA1", "JP-NCO-LONG-TERM", "TLS-OLD-VERSION"}
+    fired |= {"US-NIST-SIG-SHA1", "JP-NCO-LONG-TERM", "TLS-OLD-VERSION", "TLS-STATIC-RSA"}
     missing = {r["id"] for r in RB.rules} - fired - {"JP-CRYPTREC-PQC-OTHER"}
     assert not missing, f"発火しないルール: {missing}"
 

@@ -116,6 +116,8 @@ def _matches(rb: RuleBook, ctx: Context, a: Asset, when: dict) -> bool:
             return False
         if key == "retention_years_ge" and not (a.retention_years is not None and a.retention_years >= want):
             return False
+        if key == "static_rsa" and a.static_rsa != want:
+            return False
         if key == "protocol_version_in" and not (a.family == "TLS" and a.param_set in want):
             return False
     return True
@@ -134,6 +136,8 @@ def _severity(rule: dict, ctx: Context) -> tuple[str, str]:
 
 def _recommend(a: Asset) -> str | None:
     fam, kind = a.family, a.kind
+    if a.static_rsa:
+        return "ECDHE(TLS 1.2)またはTLS 1.3の鍵交換に限定し、RSA鍵輸送の暗号スイート(TLS_RSA_WITH_*)を無効にする。あわせてX25519MLKEM768に対応する"
     if a.quantum_vulnerable:
         if kind == "signature":
             return "ML-DSA(FIPS 204)またはSLH-DSA(FIPS 205)。移行期間は従来の署名との併用も検討"

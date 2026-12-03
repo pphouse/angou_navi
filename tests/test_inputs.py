@@ -256,3 +256,83 @@ def test_cbom_writer_is_valid_cyclonedx(code_dir):
     assert all(c["type"] == "cryptographic-asset" for c in bom["components"])
     again, _ = extract(bom)
     assert len(again) == len(assets)
+
+
+# ---------------------------------------------------------------- 静的RSA・一括測定
+def _serve_static_rsa(cert: Path, key: Path) -> int:
+    """TLS 1.0〜1.2を許可し、静的RSA(RSA鍵輸送)の暗号スイートも受け付けるサーバー。"""
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(cert, key)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1
+    ctx.set_ciphers("ALL:@SECLEVEL=0")
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(50)
+
+    def loop():
+        while True:
+            try:
+                c, _ = srv.accept()
+            except OSError:
+                return
+
+            def handle(c=c):
+                try:
+                    s = ctx.wrap_socket(c, server_side=True)
+                    s.recv(1)
+                    s.close()
+                except Exception:
+                    c.close()
+            threading.Thread(target=handle, daemon=True).start()
+    threading.Thread(target=loop, daemon=True).start()
+    return srv.getsockname()[1]
+
+
+def test_static_rsa_detected(tmp_path):
+    cert, key = _make_cert(tmp_path, "rsa")
+    port = _serve_static_rsa(cert, key)
+    rep = tls.scan("127.0.0.1", port, timeout=3)
+    assert rep.static_rsa is True and rep.static_rsa_cipher
+    res = judge(tls.to_assets(rep))
+    r = next(r for n, r in res.items() if "静的RSA" in n)
+    assert "TLS-STATIC-RSA" in rules_of(r) and r.verdict == "migrate"
+    assert "TLS_RSA_WITH_*" in r.recommendation
+
+
+def test_static_rsa_not_detected_on_modern_server(tmp_path):
+    cert, key = _make_cert(tmp_path, "rsa")
+    port = _serve(cert, key)  # Pythonの既定の暗号スイートは静的RSAを含まない
+    rep = tls.scan("127.0.0.1", port, timeout=3)
+    assert rep.static_rsa is False
+
+
+def test_study_scan_and_report(tmp_path):
+    from angou_navi import study
+    cert, key = _make_cert(tmp_path, "rsa")
+    modern = _serve(cert, key)
+    legacy = _serve_static_rsa(cert, key)
+    targets = tmp_path / "targets.csv"
+    targets.write_text(f"社名,ドメイン\nA社,127.0.0.1:{modern}\nB社,https://127.0.0.1:{legacy}/\n# コメント\nC社,127.0.0.1:1\n",
+                       encoding="utf-8")
+    assert [t[0] for t in study.read_targets(targets)] == ["A社", "B社", "C社"]
+    out = tmp_path / "results.json"
+    assert main(["study", "scan", str(targets), "-o", str(out), "--delay", "0", "--pause", "0", "--timeout", "2"]) == 0
+    data = study.load(out)
+    agg = study.aggregate(data)
+    assert agg["targets"] == 3 and agg["measured"] == 2
+    assert agg["static_rsa"] == 1 and agg["old_any"] >= 1
+    assert agg["tiers"]["高"] + agg["tiers"]["中"] == 1 and agg["tiers"]["低"] == 1
+
+    md_path, html_path, csv_path = tmp_path / "r.md", tmp_path / "r.html", tmp_path / "in.csv"
+    assert main(["study", "report", str(out), "-o", str(md_path), "--internal", str(csv_path)]) == 0
+    assert main(["study", "report", str(out), "-o", str(html_path)]) == 0
+    md = md_path.read_text(encoding="utf-8")
+    # 公開用レポートに社名・ドメインを出さない
+    for secret in ["A社", "B社", "C社", "127.0.0.1"]:
+        assert secret not in md
+        assert secret not in html_path.read_text(encoding="utf-8")
+    assert "静的RSA鍵交換が成立した | 1社(50%)" in md
+    assert "<h1>" in html_path.read_text(encoding="utf-8")
+    # 社内用一覧には社名と優先度が入る
+    rows = csv_path.read_text(encoding="utf-8-sig").splitlines()
+    assert rows[0].startswith("優先度,社名") and any("B社" in r for r in rows) and any(r.startswith("測定不可") for r in rows)

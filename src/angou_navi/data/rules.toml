@@ -23,6 +23,7 @@
 #     ※ 調査票で利用箇所ごとに運用終了年が書かれていれば、そちらを優先する
 #   retention_years_ge (整数: 守るデータの保存期間がこの年数以上)
 #   protocol_version_in (リスト: TLSの版。"1.0" など)
+#   static_rsa (真偽: TLSで静的RSA鍵交換が成立するもの)
 
 # ===========================================================================
 # 日本: CRYPTREC暗号リスト(LS-0001-2022R2)
@@ -315,6 +316,16 @@ when = { protocol_version_in = ["1.0", "1.1"] }
 severity = "prohibited"
 title = "TLS 1.0 / TLS 1.1 が有効"
 message = "TLS 1.0とTLS 1.1は、RFC 8996で廃止され、使ってはならないとされています。サーバーの設定で無効にし、TLS 1.2以上(できればTLS 1.3)のみを有効にしてください。"
+
+[[rule]]
+id = "TLS-STATIC-RSA"
+profiles = ["jp-gov", "jp-finance", "us-federal", "eu"]
+source = "rfc9325"
+section = "Section 4.1(General Guidelines)"
+when = { static_rsa = true }
+severity = "migrate"
+title = "TLSで静的RSA鍵交換が成立する(前方秘匿性なし)"
+message = "RSA鍵輸送(静的RSA)の暗号スイートは前方秘匿性がないため、RFC 9325は使うべきでないとしています。サーバーの秘密鍵が漏えいしたり、将来の量子計算機でRSAが解読されたりすると、記録されていた過去の通信もまとめて復号されます。ECDHEまたはTLS 1.3の鍵交換に限定してください。"
 
 # ===========================================================================
 # EU: 協調実施ロードマップ

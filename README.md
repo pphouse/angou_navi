@@ -61,6 +61,18 @@ angou-navi code ./my-project -o report.html
 
 検出した行をレポートにそのまま載せるので、正しいかどうかをその場で確かめられます。正規表現による検出のため、見落としや誤検出があり得ます。`node_modules` や `vendor` などは走査しません。
 
+### 複数の公開Webサイトをまとめて調べる(調査レポート)
+
+```sh
+# 対象一覧(1行に「社名,ドメイン」)を、間隔をあけて1社ずつ測定する
+angou-navi study scan 対象一覧.csv -o results.json
+
+# 社名を伏せた調査レポート(Markdown または HTML)と、社内用の社名つき一覧(CSV)を作る
+angou-navi study report results.json -o 調査レポート.html --internal 社内用一覧.csv
+```
+
+TLSの版(1.0/1.1が残っていないか)、静的RSA鍵交換(前方秘匿性なし)、PQCハイブリッド鍵交換への対応、証明書の鍵を集計します。公開用のレポートには社名やドメインを載せません。
+
 ### CBOM(CycloneDX)
 
 ```sh

@@ -74,6 +74,14 @@ url = "https://www.rfc-editor.org/rfc/rfc8996"
 note = "TLS 1.0とTLS 1.1を廃止し、使ってはならない(MUST NOT)とした。"
 
 [[source]]
+id = "rfc9325"
+title = "RFC 9325 (BCP 195): Recommendations for Secure Use of TLS and DTLS"
+publisher = "IETF"
+date = "2022-11"
+url = "https://www.rfc-editor.org/rfc/rfc9325"
+note = "Section 4.1で、RSA鍵輸送(静的RSA)の暗号スイートは前方秘匿性がないため、使うべきでない(SHOULD NOT)とした。"
+
+[[source]]
 id = "eu-roadmap-2025"
 title = "A Coordinated Implementation Roadmap for the Transition to Post-Quantum Cryptography"
 publisher = "EU加盟国・欧州委員会(NIS協力グループ)"

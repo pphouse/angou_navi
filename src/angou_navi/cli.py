@@ -64,6 +64,20 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("directory", help="走査するディレクトリ")
     _add_report_args(c)
 
+    st = sub.add_parser("study", help="複数の公開Webサイトをまとめて測定し、社名を伏せた調査レポートを作る")
+    sts = st.add_subparsers(dest="study_command", required=True)
+    ss = sts.add_parser("scan", help="対象一覧(1行に「社名,ドメイン」)を順に測定して結果をJSONに保存する")
+    ss.add_argument("targets", help="対象一覧のファイル(CSVまたはテキスト)")
+    ss.add_argument("-o", "--output", default="study-results.json", help="結果の保存先(既定: study-results.json)")
+    ss.add_argument("--delay", type=float, default=2.0, help="1社ごとに空ける秒数(既定: 2)")
+    ss.add_argument("--pause", type=float, default=0.3, help="同じサーバーへの接続ごとに空ける秒数(既定: 0.3)")
+    ss.add_argument("--timeout", type=float, default=8.0, help="接続のタイムアウト(秒)")
+    sr = sts.add_parser("report", help="測定結果から、社名を伏せた調査レポートを作る")
+    sr.add_argument("results", help="study scan の結果(JSON)")
+    sr.add_argument("-o", "--output", help="調査レポートの出力先(.md または .html。省略時は標準出力)")
+    sr.add_argument("--population", default="時価総額上位100社", help="対象の呼び方(既定: 時価総額上位100社)")
+    sr.add_argument("--internal", help="社名つきの一覧をCSVで書き出す(社内用。公開しないこと)")
+
     sub.add_parser("rules", help="判定ルールと根拠の一覧を表示する")
     sub.add_parser("profiles", help="プロファイルの一覧を表示する")
     return p
@@ -176,6 +190,33 @@ def _cmd_code(args) -> int:
     return _emit(assets, [], f"ソースコード({root.resolve().name})", args)
 
 
+def _cmd_study(args) -> int:
+    from . import study
+    if args.study_command == "scan":
+        targets = study.read_targets(args.targets)
+        if not targets:
+            print("エラー: 対象が1件もありません。", file=sys.stderr)
+            return 2
+        print("注意: 通常のHTTPS接続と同じTLSハンドシェイクだけを、間隔をあけて行います。", file=sys.stderr)
+        data = study.scan_all(targets, delay=args.delay, pause=args.pause, timeout=args.timeout)
+        study.save(data, args.output)
+        ok = sum(1 for r in data["records"] if r.get("versions") and any(r["versions"].values()))
+        print(f"{ok}/{len(targets)}件を測定し、{args.output} に保存しました。", file=sys.stderr)
+        return 0
+    data = study.load(args.results)
+    md = study.article_markdown(data, args.population)
+    if args.output:
+        text = study.article_html(md) if Path(args.output).suffix.lower() in (".html", ".htm") else md
+        Path(args.output).write_text(text, encoding="utf-8")
+        print(f"調査レポートを書き出しました: {args.output}", file=sys.stderr)
+    else:
+        sys.stdout.write(md + "\n")
+    if args.internal:
+        Path(args.internal).write_text(study.internal_csv(data), encoding="utf-8-sig")
+        print(f"社名つきの一覧を書き出しました(社内用。公開しないでください): {args.internal}", file=sys.stderr)
+    return 0
+
+
 def _cmd_rules() -> int:
     rb = RuleBook.load()
     for r in rb.rules:
@@ -198,6 +239,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_tls(args)
     if args.command == "code":
         return _cmd_code(args)
+    if args.command == "study":
+        return _cmd_study(args)
     if args.command == "rules":
         return _cmd_rules()
     if args.command == "profiles":

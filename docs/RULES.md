@@ -286,6 +286,17 @@ NISTが標準化した耐量子計算機暗号です(ML-KEM: FIPS 203、ML-DSA: 
 
 TLS 1.0とTLS 1.1は、RFC 8996で廃止され、使ってはならないとされています。サーバーの設定で無効にし、TLS 1.2以上(できればTLS 1.3)のみを有効にしてください。
 
+### `TLS-STATIC-RSA`
+
+**TLSで静的RSA鍵交換が成立する(前方秘匿性なし)**
+
+- 判定: 要移行
+- プロファイル: jp-gov, jp-finance, us-federal, eu
+- 条件: `{'static_rsa': True}`
+- 根拠: [RFC 9325 (BCP 195): Recommendations for Secure Use of TLS and DTLS](https://www.rfc-editor.org/rfc/rfc9325)(IETF、2022-11)— Section 4.1(General Guidelines)
+
+RSA鍵輸送(静的RSA)の暗号スイートは前方秘匿性がないため、RFC 9325は使うべきでないとしています。サーバーの秘密鍵が漏えいしたり、将来の量子計算機でRSAが解読されたりすると、記録されていた過去の通信もまとめて復号されます。ECDHEまたはTLS 1.3の鍵交換に限定してください。
+
 ### `EU-QV`
 
 **量子計算機に弱い公開鍵暗号(EU: 高リスク用途は2030年末まで)**
@@ -308,4 +319,5 @@ EUのロードマップでは、重要インフラなど高リスク用途は203
 - **nist-ir8547-sha1**: [NIST IR 8547 Final: PQC Transition(SHA-1の扱いを含む解説)](https://www.encryptionconsulting.com/nist-ir-8547-final-pqc-transition/)(Encryption Consulting、2026-10) — SHA-1はFIPS検証済みモジュールでは2030年より後に使用不可とされている。
 - **us-eo-14412**: [大統領令14412(Securing the Nation Against Advanced Cryptographic Attacks)](https://postquantum.com/security-pqc/nist-ir-8547-final/)(米国ホワイトハウス、2026-06-22) — URLは大統領令の期限をまとめた解説。重要な連邦システムが対象。
 - **rfc8996**: [RFC 8996: Deprecating TLS 1.0 and TLS 1.1](https://www.rfc-editor.org/rfc/rfc8996)(IETF、2021-03) — TLS 1.0とTLS 1.1を廃止し、使ってはならない(MUST NOT)とした。
+- **rfc9325**: [RFC 9325 (BCP 195): Recommendations for Secure Use of TLS and DTLS](https://www.rfc-editor.org/rfc/rfc9325)(IETF、2022-11) — Section 4.1で、RSA鍵輸送(静的RSA)の暗号スイートは前方秘匿性がないため、使うべきでない(SHOULD NOT)とした。
 - **eu-roadmap-2025**: [A Coordinated Implementation Roadmap for the Transition to Post-Quantum Cryptography](https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography)(EU加盟国・欧州委員会(NIS協力グループ)、2025-06-23) — 2026年末までに各国が計画、2030年末までに高リスク用途を移行、2035年までに中・低リスク用途の多くを移行。

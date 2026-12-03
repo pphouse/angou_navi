@@ -109,6 +109,8 @@ def to_cbom(assets: list[Asset], component_name: str) -> dict:
             extra.append({"name": "angou-navi:operation-end-year", "value": str(a.op_end_year)})
         if a.retention_years is not None:
             extra.append({"name": "angou-navi:retention-years", "value": str(a.retention_years)})
+        if a.static_rsa:
+            extra.append({"name": "angou-navi:tls-static-rsa", "value": "true"})
         comp["properties"] = extra
         comps.append(comp)
     return {

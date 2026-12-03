@@ -56,6 +56,8 @@ def _apply_properties(a: Asset, c: dict) -> None:
             a.op_end_year = int(v)
         elif n == "angou-navi:retention-years" and str(v).isdigit():
             a.retention_years = int(v)
+        elif n == "angou-navi:tls-static-rsa" and v == "true":
+            a.static_rsa = True
 
 
 def load(path: str | Path) -> dict:

@@ -66,6 +66,8 @@ class TlsReport:
     negotiated_version: str | None = None
     groups: list[str] = field(default_factory=list)
     groups_probed: bool = False
+    static_rsa: bool | None = None
+    static_rsa_cipher: str | None = None
     cert_der: bytes | None = None
     errors: list[str] = field(default_factory=list)
 
@@ -137,7 +139,8 @@ def probe_group(host: str, port: int, group: int, timeout: float = 5.0) -> bool:
     return False
 
 
-def _handshake(host: str, port: int, version: ssl.TLSVersion | None, timeout: float) -> tuple[str, str, bytes | None]:
+def _handshake(host: str, port: int, version: ssl.TLSVersion | None, timeout: float,
+               ciphers: str | None = None) -> tuple[str, str, bytes | None]:
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE  # 調査のため検証はしない(証明書の中身だけを見る)
@@ -146,12 +149,16 @@ def _handshake(host: str, port: int, version: ssl.TLSVersion | None, timeout: fl
         ctx.maximum_version = version
         if version in (ssl.TLSVersion.TLSv1, ssl.TLSVersion.TLSv1_1):
             ctx.set_ciphers("ALL:@SECLEVEL=0")
+    if ciphers:
+        ctx.set_ciphers(ciphers)
     with socket.create_connection((host, port), timeout=timeout) as raw:
         with ctx.wrap_socket(raw, server_hostname=host) as s:
             return s.version() or "", (s.cipher() or ("",))[0], s.getpeercert(binary_form=True)
 
 
-def scan(host: str, port: int = 443, timeout: float = 5.0) -> TlsReport:
+def scan(host: str, port: int = 443, timeout: float = 5.0, pause: float = 0.0) -> TlsReport:
+    """pause: 接続と接続の間に空ける秒数(相手のサーバーに負担をかけないため)。"""
+    import time
     rep = TlsReport(host=host, port=port)
     try:
         rep.negotiated_version, rep.cipher, rep.cert_der = _handshake(host, port, None, timeout)
@@ -160,14 +167,24 @@ def scan(host: str, port: int = 443, timeout: float = 5.0) -> TlsReport:
         return rep
     for label, v in [("1.0", ssl.TLSVersion.TLSv1), ("1.1", ssl.TLSVersion.TLSv1_1),
                      ("1.2", ssl.TLSVersion.TLSv1_2), ("1.3", ssl.TLSVersion.TLSv1_3)]:
+        time.sleep(pause)
         try:
             _handshake(host, port, v, timeout)
             rep.versions[label] = True
         except (OSError, ssl.SSLError, ValueError):
             rep.versions[label] = False
+    if rep.versions.get("1.2") or rep.versions.get("1.1") or rep.versions.get("1.0"):
+        # 静的RSA(RSA鍵輸送)の暗号スイートだけを提示して、成立するかを見る
+        time.sleep(pause)
+        try:
+            _, cipher, _ = _handshake(host, port, ssl.TLSVersion.TLSv1_2, timeout, ciphers="kRSA:@SECLEVEL=0")
+            rep.static_rsa, rep.static_rsa_cipher = True, cipher
+        except (OSError, ssl.SSLError, ValueError):
+            rep.static_rsa = False
     if rep.versions.get("1.3"):
         rep.groups_probed = True
         for gid, gname in GROUPS.items():
+            time.sleep(pause)
             try:
                 if probe_group(host, port, gid, timeout):
                     rep.groups.append(gname)
@@ -197,6 +214,13 @@ def to_assets(rep: TlsReport) -> list[Asset]:
             a.origin, a.system = "tls", rep.host
             a.evidence = f"{target} にTLS {ver}だけを指定して接続できました。"
             out.append(a)
+    if rep.static_rsa:
+        a = from_name("RSA", ref=f"tls-{rep.host}-static-rsa", origin="tls", primitive="pke", location=target,
+                      system=rep.host, display_name=f"鍵交換: 静的RSA(TLS 1.2、{target})",
+                      evidence=f"RSA鍵輸送の暗号スイートだけを提示して接続でき、{rep.static_rsa_cipher} が選ばれました。")
+        a.static_rsa = True
+        a.notes.append("静的RSAでは、サーバーの秘密鍵が将来漏えいしたり解読されたりすると、記録されていた過去の通信もまとめて復号されます(前方秘匿性がない)。")
+        out.append(a)
     if rep.cipher:
         alg = _cipher_alg(rep.cipher)
         if alg:
