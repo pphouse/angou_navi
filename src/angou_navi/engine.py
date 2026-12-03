@@ -109,9 +109,14 @@ def _matches(rb: RuleBook, ctx: Context, a: Asset, when: dict) -> bool:
                 return False
         if key == "mode_unlisted" and rb.mode_unlisted(a) != want:
             return False
-        if key == "op_end_year_gt" and not (ctx.operation_end_year and ctx.operation_end_year > want):
+        end_year = a.op_end_year or ctx.operation_end_year
+        if key == "op_end_year_gt" and not (end_year and end_year > want):
             return False
-        if key == "op_end_year_le_or_none" and ctx.operation_end_year and ctx.operation_end_year > want:
+        if key == "op_end_year_le_or_none" and end_year and end_year > want:
+            return False
+        if key == "retention_years_ge" and not (a.retention_years is not None and a.retention_years >= want):
+            return False
+        if key == "protocol_version_in" and not (a.family == "TLS" and a.param_set in want):
             return False
     return True
 
@@ -149,6 +154,8 @@ def _recommend(a: Asset) -> str | None:
         return "SHA-384/512またはSHA3-384/512(長期の保護)"
     if fam == "ML-KEM" and a.param_set == "ML-KEM-512":
         return "ML-KEM-768以上"
+    if fam == "TLS" and a.param_set in ("1.0", "1.1"):
+        return "TLS 1.2以上(できればTLS 1.3)のみを有効にする"
     return None
 
 
@@ -182,7 +189,13 @@ def evaluate(assets: list[Asset], rb: RuleBook, ctx: Context) -> list[Result]:
             deadline = deadlines[0] if deadlines else None
         results.append(Result(asset=a, findings=findings, verdict=verdict,
                               deadline=deadline, recommendation=_recommend(a)))
-    results.sort(key=lambda r: (-SEVERITY_ORDER[r.verdict], deadline_sort_key(r.deadline), r.asset.name))
+    # 同じ判定・期限なら、長く守るデータを扱うもの(後から解読される攻撃の影響が大きい)を先に
+    results.sort(key=lambda r: (
+        -SEVERITY_ORDER[r.verdict],
+        deadline_sort_key(r.deadline),
+        -(r.asset.retention_years or 0),
+        r.asset.name,
+    ))
     return results
 
 

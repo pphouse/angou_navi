@@ -20,7 +20,7 @@ def test_html_and_json_files(tmp_path):
     assert main(["scan", SAMPLE, "-o", str(j), "--as-of", "2026-12-04"]) == 0
     assert "<!DOCTYPE html>" in h.read_text(encoding="utf-8")
     data = json.loads(j.read_text(encoding="utf-8"))
-    assert data["summary"]["total"] == 22
+    assert data["summary"]["total"] == 23  # TLS 1.2 のプロトコルも1件として数える
     assert data["results"][0]["verdict"] == "prohibited"
 
 

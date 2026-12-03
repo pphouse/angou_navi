@@ -1,13 +1,18 @@
 name: "暗号移行ナビ (angou-navi)"
-description: "CBOMを日本の規制と期限に照らして判定し、PQC移行レポートを作ります。"
+description: "ソースコードやCBOMから暗号の利用箇所を洗い出し、日本の規制と期限に照らして移行レポートを作ります。"
 branding:
   icon: "shield"
   color: "blue"
 
 inputs:
+  code:
+    description: "走査するディレクトリ(cbom と code のどちらかを指定。両方空ならリポジトリ全体を走査)"
+    required: false
+    default: ""
   cbom:
     description: "CycloneDX形式のCBOM(JSON)のパス"
-    required: true
+    required: false
+    default: ""
   profile:
     description: "適用する規則のまとまり。カンマ区切りで複数指定(jp-gov, jp-finance, us-federal, eu)"
     required: false
@@ -24,6 +29,10 @@ inputs:
     description: "HTMLレポートの出力先"
     required: false
     default: "angou-navi-report.html"
+  artifact-name:
+    description: "レポートを保存する成果物(artifact)の名前。同じジョブで複数回使うときは変える"
+    required: false
+    default: "angou-navi-report"
 
 runs:
   using: "composite"
@@ -34,16 +43,22 @@ runs:
     - name: Install angou-navi
       shell: bash
       run: pip install --quiet "${{ github.action_path }}"
-    - name: Scan CBOM
+    - name: Run angou-navi
       shell: bash
       env:
+        CODE: ${{ inputs.code }}
         CBOM: ${{ inputs.cbom }}
         PROFILES: ${{ inputs.profile }}
         FAIL_ON: ${{ inputs.fail-on }}
         END_YEAR: ${{ inputs.operation-end-year }}
         REPORT: ${{ inputs.report }}
       run: |
-        args=(scan "$CBOM" -o "$REPORT")
+        if [ -n "$CBOM" ]; then
+          args=(scan "$CBOM")
+        else
+          args=(code "${CODE:-.}")
+        fi
+        args+=(-o "$REPORT")
         IFS=',' read -ra ps <<< "$PROFILES"
         for p in "${ps[@]}"; do args+=(-p "$(echo "$p" | xargs)"); done
         [ -n "$END_YEAR" ] && args+=(--operation-end-year "$END_YEAR")
@@ -53,5 +68,5 @@ runs:
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: angou-navi-report
+        name: ${{ inputs.artifact-name }}
         path: ${{ inputs.report }}

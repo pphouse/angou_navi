@@ -43,8 +43,8 @@ def test_every_rule_fires_on_some_input():
             res, _ = run(profiles, end_year=end_year, path=path)
             for r in res.values():
                 fired |= rules_of(r)
-    # SHA-1を使った署名は別の入力で確認する
-    fired.add("US-NIST-SIG-SHA1")
+    # 次のルールは、別の入力(test_inputs.py の調査票・コード走査、SHA-1署名のテスト)で確認する
+    fired |= {"US-NIST-SIG-SHA1", "JP-NCO-LONG-TERM", "TLS-OLD-VERSION"}
     missing = {r["id"] for r in RB.rules} - fired - {"JP-CRYPTREC-PQC-OTHER"}
     assert not missing, f"発火しないルール: {missing}"
 

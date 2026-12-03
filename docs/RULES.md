@@ -176,6 +176,17 @@ CBOMに鍵長・曲線・出力長の情報がないため、セキュリティ�
 
 政府機関等は原則2035年までに耐量子計算機暗号(PQC)へ移行する方針です。機微な情報や長期間の保護が必要な情報を扱うシステムは、より早い移行を検討するとされています。工程表は2026年度に策定されます。
 
+### `JP-NCO-LONG-TERM`
+
+**長期間守るデータに量子計算機に弱い公開鍵暗号(前倒しを検討)**
+
+- 判定: 要移行
+- プロファイル: jp-gov, jp-finance
+- 条件: `{'quantum_vulnerable': True, 'retention_years_ge': 10}`
+- 根拠: [政府機関等における耐量子計算機暗号(PQC)への移行について(中間とりまとめ)](https://atmarkit.itmedia.co.jp/ait/articles/2512/08/news045.html)(内閣官房国家サイバー統括室、2025-11-20)— 優先順位の考え方(機微な情報・長期の保護が必要な情報)
+
+保存期間が10年以上のデータを、量子計算機に弱い公開鍵暗号で守っています。今の通信を保存しておき、将来の量子計算機で解読する攻撃(Harvest Now, Decrypt Later)の影響を受けやすいため、政府の中間とりまとめは2035年より早い移行を検討するよう求めています。
+
 ### `JP-NCO-SYM-128`
 
 **128ビット相当の共通鍵暗号・ハッシュ関数(より強い鍵長を検討)**
@@ -264,6 +275,17 @@ SHA-1は、FIPS検証済みの暗号モジュールでは2030年より後に使�
 
 NISTが標準化した耐量子計算機暗号です(ML-KEM: FIPS 203、ML-DSA: FIPS 204、SLH-DSA: FIPS 205、LMS・XMSS: ファームウェア署名向け)。ML-KEMは768が既定の推奨パラメータです。
 
+### `TLS-OLD-VERSION`
+
+**TLS 1.0 / TLS 1.1 が有効**
+
+- 判定: 利用不可
+- プロファイル: jp-gov, jp-finance, us-federal, eu
+- 条件: `{'protocol_version_in': ['1.0', '1.1']}`
+- 根拠: [RFC 8996: Deprecating TLS 1.0 and TLS 1.1](https://www.rfc-editor.org/rfc/rfc8996)(IETF、2021-03)— Section 1(TLS 1.0・1.1の廃止)
+
+TLS 1.0とTLS 1.1は、RFC 8996で廃止され、使ってはならないとされています。サーバーの設定で無効にし、TLS 1.2以上(できればTLS 1.3)のみを有効にしてください。
+
 ### `EU-QV`
 
 **量子計算機に弱い公開鍵暗号(EU: 高リスク用途は2030年末まで)**
@@ -285,4 +307,5 @@ EUのロードマップでは、重要インフラなど高リスク用途は203
 - **nist-ir8547**: [NIST IR 8547 Transition to Post-Quantum Cryptography Standards(最終版)](https://postquantum.com/security-pqc/nist-ir-8547-final/)(NIST、2026-10-27) — URLはPostQuantum.comによる最終版の解説。
 - **nist-ir8547-sha1**: [NIST IR 8547 Final: PQC Transition(SHA-1の扱いを含む解説)](https://www.encryptionconsulting.com/nist-ir-8547-final-pqc-transition/)(Encryption Consulting、2026-10) — SHA-1はFIPS検証済みモジュールでは2030年より後に使用不可とされている。
 - **us-eo-14412**: [大統領令14412(Securing the Nation Against Advanced Cryptographic Attacks)](https://postquantum.com/security-pqc/nist-ir-8547-final/)(米国ホワイトハウス、2026-06-22) — URLは大統領令の期限をまとめた解説。重要な連邦システムが対象。
+- **rfc8996**: [RFC 8996: Deprecating TLS 1.0 and TLS 1.1](https://www.rfc-editor.org/rfc/rfc8996)(IETF、2021-03) — TLS 1.0とTLS 1.1を廃止し、使ってはならない(MUST NOT)とした。
 - **eu-roadmap-2025**: [A Coordinated Implementation Roadmap for the Transition to Post-Quantum Cryptography](https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography)(EU加盟国・欧州委員会(NIS協力グループ)、2025-06-23) — 2026年末までに各国が計画、2030年末までに高リスク用途を移行、2035年までに中・低リスク用途の多くを移行。

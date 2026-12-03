@@ -17,6 +17,9 @@ classifiers = [
   "Natural Language :: Japanese",
 ]
 
+[project.optional-dependencies]
+excel = ["openpyxl>=3.1"]
+
 [project.urls]
 Homepage = "https://pphouse.github.io/angou-ikou-navi/"
 

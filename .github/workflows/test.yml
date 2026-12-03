@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install -e . pytest
+      - run: pip install -e ".[excel]" pytest
       - run: pytest -q
       - name: ルール一覧が最新か確認
         run: |
@@ -31,3 +31,8 @@ jobs:
         with:
           cbom: examples/sample-cbom.json
           profile: jp-gov,us-federal
+      - uses: ./
+        with:
+          code: tests/fixtures/code_sample
+          report: code-report.html
+          artifact-name: angou-navi-code-report

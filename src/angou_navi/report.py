@@ -15,12 +15,14 @@ KIND_LABEL = {
     "signature": "署名", "pke": "公開鍵暗号(暗号化)", "key-agree": "鍵共有", "kem": "鍵カプセル化(KEM)",
     "public-key": "公開鍵暗号(用途不明)", "block-cipher": "ブロック暗号", "ae": "認証付き暗号",
     "stream-cipher": "ストリーム暗号", "hash": "ハッシュ関数", "mac": "メッセージ認証コード",
-    "kdf": "鍵導出", "drbg": "乱数生成", "xof": "XOF", "combiner": "組み合わせ",
+    "kdf": "鍵導出", "drbg": "乱数生成", "xof": "XOF", "combiner": "組み合わせ", "protocol": "通信プロトコル",
 }
 CRYPTREC_LABEL = {
     "e_gov": "電子政府推奨暗号(表1)", "pqc": "PQCリスト(表2)", "candidate": "推奨候補暗号",
     "monitored": "運用監視暗号", "unlisted": "掲載なし", "ambiguous": "表1または運用監視(要確認)",
 }
+ORIGIN_LABEL = {"cbom": "CBOM", "survey": "調査票の回答", "tls": "TLS調査", "code": "ソースコードの走査"}
+
 DISCLAIMER = (
     "このレポートは、公開されている規制文書に基づいて機械的に判定した結果であり、法的な助言ではありません。"
     "CBOMに含まれない暗号は判定されません。最終的な判断は、根拠文書の原文を確認のうえ、各組織の責任で行ってください。"
@@ -42,6 +44,8 @@ def _summary(results: list[Result]) -> dict:
 def _spec(r: Result, rb: RuleBook) -> str:
     a = r.asset
     parts = []
+    if a.family == "TLS":
+        return f"TLS {a.param_set}"
     if a.family:
         parts.append(a.family + (f" ({a.param_set})" if a.param_set else ""))
     if a.kind:
@@ -78,7 +82,7 @@ def to_markdown(results: list[Result], protocols: list[dict], rb: RuleBook, ctx:
     for k, v in s["counts"].items():
         L.append(f"| {SEVERITY_LABEL[k]} | {v} |")
     L.append("")
-    L.append(f"- 判定した暗号資産: {s['total']}件")
+    L.append(f"- 判定した暗号の利用箇所: {s['total']}件")
     L.append(f"- 量子計算機に弱い公開鍵暗号: {s['quantum_vulnerable']}件")
     if s["earliest_deadline"]:
         L.append(f"- もっとも早い移行期限: {s['earliest_deadline']}")
@@ -90,15 +94,15 @@ def to_markdown(results: list[Result], protocols: list[dict], rb: RuleBook, ctx:
     if todo:
         L.append("判定が重く、期限が早いものから並べています。")
         L.append("")
-        L.append("| # | 判定 | 暗号資産 | 場所 | 期限 | 推奨する移行先 |")
+        L.append("| # | 判定 | 利用箇所 | 場所 | 期限 | 推奨する移行先 |")
         L.append("| ---: | --- | --- | --- | --- | --- |")
         for i, r in enumerate(todo, 1):
             L.append(f"| {i} | {SEVERITY_LABEL[r.verdict]} | {_md(r.asset.name)} | {_md(r.asset.location or '—')} | {r.deadline or '—'} | {_md(r.recommendation or '—')} |")
     else:
-        L.append("対応が必要な暗号資産は見つかりませんでした。")
+        L.append("対応が必要な暗号の利用箇所は見つかりませんでした。")
     L.append("")
 
-    L.append("## 暗号資産ごとの判定")
+    L.append("## 暗号の利用箇所ごとの判定")
     L.append("")
     for i, r in enumerate(results, 1):
         a = r.asset
@@ -113,6 +117,13 @@ def to_markdown(results: list[Result], protocols: list[dict], rb: RuleBook, ctx:
             L.append(f"- CRYPTREC暗号リスト: {CRYPTREC_LABEL[cat]}")
         if a.location:
             L.append(f"- 場所: {a.location}")
+        L.append(f"- 見つけた方法: {ORIGIN_LABEL.get(a.origin, a.origin)}")
+        if a.evidence:
+            L.append(f"- 見つけた根拠: `{a.evidence}`")
+        if a.retention_years is not None:
+            L.append(f"- 守るデータの保存期間: {a.retention_years}年")
+        if a.op_end_year:
+            L.append(f"- 想定運用終了年: {a.op_end_year}年")
         if r.recommendation:
             L.append(f"- 推奨する移行先: {r.recommendation}")
         L.append("")
@@ -130,9 +141,9 @@ def to_markdown(results: list[Result], protocols: list[dict], rb: RuleBook, ctx:
             L.append("")
 
     if protocols:
-        L.append("## 判定対象外としたプロトコル")
+        L.append("## CBOMに含まれていたプロトコル")
         L.append("")
-        L.append("プロトコル(TLSなど)そのものは判定していません。暗号スイートに含まれるアルゴリズムがCBOMに載っていれば、上で個別に判定しています。")
+        L.append("TLSの版は上で判定しています。暗号スイートに含まれるアルゴリズムも、CBOMに載っていれば上で個別に判定しています。")
         L.append("")
         for p in protocols:
             suites = "、".join(p["cipherSuites"][:5]) or "—"
@@ -220,21 +231,21 @@ def to_html(results: list[Result], protocols: list[dict], rb: RuleBook, ctx: Con
     for k, v in s["counts"].items():
         H.append(f"<tr><td>{_sev(k)}</td><td>{v}</td></tr>")
     H.append("</table>")
-    H.append(f"<p>判定した暗号資産: {s['total']}件 ・ 量子計算機に弱い公開鍵暗号: {s['quantum_vulnerable']}件"
+    H.append(f"<p>判定した暗号の利用箇所: {s['total']}件 ・ 量子計算機に弱い公開鍵暗号: {s['quantum_vulnerable']}件"
              + (f" ・ もっとも早い移行期限: {e(s['earliest_deadline'])}" if s["earliest_deadline"] else "") + "</p>")
 
     todo = [r for r in results if SEVERITY_ORDER[r.verdict] >= SEVERITY_ORDER["review"]]
     H.append("<h2>移行の優先順位</h2>")
     if todo:
-        H.append("<table><tr><th>#</th><th>判定</th><th>暗号資産</th><th>場所</th><th>期限</th><th>推奨する移行先</th></tr>")
+        H.append("<table><tr><th>#</th><th>判定</th><th>利用箇所</th><th>場所</th><th>期限</th><th>推奨する移行先</th></tr>")
         for i, r in enumerate(todo, 1):
             H.append(f"<tr><td>{i}</td><td>{_sev(r.verdict)}</td><td><a href='#a{i}'>{e(r.asset.name)}</a></td>"
                      f"<td>{e(r.asset.location or '—')}</td><td>{e(r.deadline or '—')}</td><td>{e(r.recommendation or '—')}</td></tr>")
         H.append("</table>")
     else:
-        H.append("<p>対応が必要な暗号資産は見つかりませんでした。</p>")
+        H.append("<p>対応が必要な暗号の利用箇所は見つかりませんでした。</p>")
 
-    H.append("<h2>暗号資産ごとの判定</h2>")
+    H.append("<h2>暗号の利用箇所ごとの判定</h2>")
     idx = {id(r): i for i, r in enumerate(todo, 1)}
     for i, r in enumerate(results, 1):
         a = r.asset
@@ -249,6 +260,13 @@ def to_html(results: list[Result], protocols: list[dict], rb: RuleBook, ctx: Con
             H.append(f"<li>CRYPTREC暗号リスト: {CRYPTREC_LABEL[cat]}</li>")
         if a.location:
             H.append(f"<li>場所: {e(a.location)}</li>")
+        H.append(f"<li>見つけた方法: {e(ORIGIN_LABEL.get(a.origin, a.origin))}</li>")
+        if a.evidence:
+            H.append(f"<li>見つけた根拠: <code>{e(a.evidence)}</code></li>")
+        if a.retention_years is not None:
+            H.append(f"<li>守るデータの保存期間: {a.retention_years}年</li>")
+        if a.op_end_year:
+            H.append(f"<li>想定運用終了年: {a.op_end_year}年</li>")
         if r.recommendation:
             H.append(f"<li>推奨する移行先: {e(r.recommendation)}</li>")
         H.append("</ul>")
@@ -265,7 +283,7 @@ def to_html(results: list[Result], protocols: list[dict], rb: RuleBook, ctx: Con
             H.append(f"<p class='note'>補足: {e(n)}</p>")
 
     if protocols:
-        H.append("<h2>判定対象外としたプロトコル</h2><p>プロトコルそのものは判定していません。暗号スイートに含まれるアルゴリズムがCBOMに載っていれば、上で個別に判定しています。</p><ul>")
+        H.append("<h2>CBOMに含まれていたプロトコル</h2><p>TLSの版は上で判定しています。暗号スイートに含まれるアルゴリズムも、CBOMに載っていれば上で個別に判定しています。</p><ul>")
         for p in protocols:
             H.append(f"<li>{e(p['name'])}(種類: {e(p.get('type') or '不明')}、版: {e(p.get('version') or '不明')})</li>")
         H.append("</ul>")

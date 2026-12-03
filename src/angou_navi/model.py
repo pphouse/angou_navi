@@ -24,7 +24,7 @@ SEVERITY_LABEL = {
 
 @dataclass
 class Asset:
-    """CBOMから取り出した1つの暗号資産を、判定しやすい形にしたもの。"""
+    """CBOMなどから取り出した1つの暗号の利用箇所を、判定しやすい形にしたもの。"""
 
     ref: str                      # bom-ref(なければ連番)
     name: str                     # CBOM上の名前
@@ -44,6 +44,11 @@ class Asset:
     pqc: bool = False             # 耐量子計算機暗号(ハイブリッドを含む)か
     cryptrec_names: list[str] = field(default_factory=list)  # CRYPTREC暗号リスト上の名前
     notes: list[str] = field(default_factory=list)  # 正規化の過程で気づいたこと
+    origin: str = "cbom"          # どこから見つけたか(cbom / survey / tls / code)
+    evidence: str | None = None   # 見つけた根拠(調査票の記入内容、コードの該当行など)
+    system: str | None = None     # システム名(調査票・TLS調査で分かる場合)
+    op_end_year: int | None = None      # この利用箇所の想定運用終了年(調査票で個別に分かる場合)
+    retention_years: int | None = None  # 守るデータの保存期間(年)
 
 
 @dataclass

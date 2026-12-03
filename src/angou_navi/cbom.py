@@ -1,6 +1,6 @@
-"""CycloneDX形式のCBOMを読み込み、判定対象の暗号資産を取り出す。
+"""CycloneDX形式のCBOMを読み込み、判定対象の暗号の利用箇所を取り出す。
 
-対応する資産の種類(cryptoProperties.assetType):
+対応する種類(cryptoProperties.assetType):
 - algorithm: アルゴリズムそのもの
 - related-crypto-material: 鍵など(algorithmRef と size から判定)
 - certificate: 証明書(signatureAlgorithmRef と subjectPublicKeyRef から判定)
@@ -42,6 +42,22 @@ def _location(c: dict) -> str | None:
     return ", ".join(locs) if locs else None
 
 
+def _apply_properties(a: Asset, c: dict) -> None:
+    """angou-navi が書き出したCBOMを読み直したときに、調査票などの情報を戻す。"""
+    for p in c.get("properties") or []:
+        n, v = p.get("name"), p.get("value")
+        if n == "angou-navi:origin":
+            a.origin = v
+        elif n == "angou-navi:system":
+            a.system = v
+        elif n == "angou-navi:evidence":
+            a.evidence = v
+        elif n == "angou-navi:operation-end-year" and str(v).isdigit():
+            a.op_end_year = int(v)
+        elif n == "angou-navi:retention-years" and str(v).isdigit():
+            a.retention_years = int(v)
+
+
 def load(path: str | Path) -> dict:
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -53,7 +69,7 @@ def load(path: str | Path) -> dict:
 
 
 def extract(bom: dict[str, Any]) -> tuple[list[Asset], list[dict]]:
-    """判定対象の資産と、判定しなかったプロトコルの一覧を返す。"""
+    """判定対象の利用箇所と、判定しなかったプロトコルの一覧を返す。"""
     comps = [c for c in _walk(bom.get("components", [])) if c.get("type") == "cryptographic-asset"]
     by_ref = {c.get("bom-ref"): c for c in comps if c.get("bom-ref")}
     assets: list[Asset] = []
@@ -70,6 +86,7 @@ def extract(bom: dict[str, Any]) -> tuple[list[Asset], list[dict]]:
         if atype == "algorithm":
             a = Asset(ref=ref, name=name, asset_type="algorithm", location=loc)
             normalize_algorithm(a, cp.get("algorithmProperties") or {}, oid)
+            _apply_properties(a, c)
             assets.append(a)
 
         elif atype == "related-crypto-material":
@@ -109,6 +126,12 @@ def extract(bom: dict[str, Any]) -> tuple[list[Asset], list[dict]]:
 
         elif atype == "protocol":
             pp = cp.get("protocolProperties") or {}
+            if (pp.get("type") or "").lower() == "tls" and pp.get("version"):
+                ver = str(pp["version"]).lower().replace("tlsv", "").replace("tls", "").strip()
+                t = Asset(ref=ref, name=name or f"TLS {ver}", asset_type="protocol", location=loc,
+                          family="TLS", kind="protocol", param_set=ver)
+                _apply_properties(t, c)
+                assets.append(t)
             protocols.append({
                 "name": name,
                 "type": pp.get("type"),

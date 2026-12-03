@@ -66,6 +66,14 @@ url = "https://postquantum.com/security-pqc/nist-ir-8547-final/"
 note = "URLは大統領令の期限をまとめた解説。重要な連邦システムが対象。"
 
 [[source]]
+id = "rfc8996"
+title = "RFC 8996: Deprecating TLS 1.0 and TLS 1.1"
+publisher = "IETF"
+date = "2021-03"
+url = "https://www.rfc-editor.org/rfc/rfc8996"
+note = "TLS 1.0とTLS 1.1を廃止し、使ってはならない(MUST NOT)とした。"
+
+[[source]]
 id = "eu-roadmap-2025"
 title = "A Coordinated Implementation Roadmap for the Transition to Post-Quantum Cryptography"
 publisher = "EU加盟国・欧州委員会(NIS協力グループ)"

@@ -1,0 +1,413 @@
+<!DOCTYPE html><html lang='ja'><head><meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1'>
+<title>暗号移行レポート — ソースコード(code_sample)</title><style>
+body{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",Meiryo,sans-serif;color:#1d2330;max-width:960px;margin:32px auto;padding:0 20px;line-height:1.75}
+h1{font-size:26px}h2{font-size:20px;border-top:1px solid #e3e6ec;padding-top:16px;margin-top:36px}h3{font-size:16px;margin-top:28px}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}th,td{border:1px solid #e3e6ec;padding:6px 10px;text-align:left;vertical-align:top}th{background:#f5f7fa}
+.sev{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.sev-prohibited{background:#fbe3e3;color:#9b1c1c}.sev-migrate{background:#fdecd5;color:#8a4b00}.sev-review{background:#fff6d6;color:#7a5d00}.sev-info{background:#e8f0fb;color:#1f4f99}.sev-ok{background:#e3f4e6;color:#1d6b2f}
+.finding{border-left:3px solid #e3e6ec;padding:4px 12px;margin:10px 0}.src{font-size:13px;color:#4a5263}.note{font-size:13px;color:#4a5263}
+.meta{color:#4a5263;font-size:14px}.disclaimer{background:#f5f7fa;padding:12px 16px;border-radius:8px;font-size:13px}
+@media print{body{margin:0}h2{page-break-after:avoid}}
+</style></head><body>
+<h1>暗号移行レポート</h1>
+<p class='meta'>対象: <code>ソースコード(code_sample)</code><br>判定日: 2026-12-04<br>プロファイル: jp-gov(日本・政府機関等(CRYPTREC暗号リスト、強度要件、政府のPQC移行方針))<br>判定ツール: 暗号移行ナビ v0.1.0</p>
+<h2>概要</h2><table><tr><th>判定</th><th>件数</th></tr>
+<tr><td><span class="sev sev-prohibited">利用不可</span></td><td>5</td></tr>
+<tr><td><span class="sev sev-migrate">要移行</span></td><td>12</td></tr>
+<tr><td><span class="sev sev-review">要確認</span></td><td>4</td></tr>
+<tr><td><span class="sev sev-info">情報</span></td><td>0</td></tr>
+<tr><td><span class="sev sev-ok">問題なし</span></td><td>2</td></tr>
+</table>
+<p>判定した暗号の利用箇所: 23件 ・ 量子計算機に弱い公開鍵暗号: 12件 ・ もっとも早い移行期限: 即時</p>
+<h2>移行の優先順位</h2>
+<table><tr><th>#</th><th>判定</th><th>利用箇所</th><th>場所</th><th>期限</th><th>推奨する移行先</th></tr>
+<tr><td>1</td><td><span class="sev sev-prohibited">利用不可</span></td><td><a href='#a1'>DH-1024</a></td><td>conf/sshd_config:1</td><td>即時</td><td>ML-KEM-768/1024(CRYPTREC表2)。移行期間はX25519MLKEM768などのハイブリッド鍵交換</td></tr>
+<tr><td>2</td><td><span class="sev sev-prohibited">利用不可</span></td><td><a href='#a2'>MD5</a></td><td>py/app.py:6, go/main.go:4</td><td>即時</td><td>SHA-256以上(長期の保護にはSHA-384/512)</td></tr>
+<tr><td>3</td><td><span class="sev sev-prohibited">利用不可</span></td><td><a href='#a3'>SHA-1</a></td><td>java/Crypto.java:5, js/index.ts:2</td><td>即時</td><td>SHA-256以上(長期の保護にはSHA-384/512)</td></tr>
+<tr><td>4</td><td><span class="sev sev-prohibited">利用不可</span></td><td><a href='#a4'>TLS 1.0(設定)</a></td><td>go/main.go:13, conf/nginx.conf:2</td><td>即時</td><td>TLS 1.2以上(できればTLS 1.3)のみを有効にする</td></tr>
+<tr><td>5</td><td><span class="sev sev-prohibited">利用不可</span></td><td><a href='#a5'>TLS 1.1(設定)</a></td><td>conf/nginx.conf:2</td><td>即時</td><td>TLS 1.2以上(できればTLS 1.3)のみを有効にする</td></tr>
+<tr><td>6</td><td><span class="sev sev-migrate">要移行</span></td><td><a href='#a6'>3DES-CBC</a></td><td>py/app.py:11, c/enc.c:3</td><td>2030</td><td>AES-256(GCMなどの認証付き暗号モード)</td></tr>
+<tr><td>7</td><td><span class="sev sev-migrate">要移行</span></td><td><a href='#a7'>DH-2048</a></td><td>conf/sshd_config:1</td><td>2030</td><td>ML-KEM-768/1024(CRYPTREC表2)。移行期間はX25519MLKEM768などのハイブリッド鍵交換</td></tr>
+<tr><td>8</td><td><span class="sev sev-migrate">要移行</span></td><td><a href='#a8'>RSA-2048</a></td><td>py/app.py:7, js/index.ts:4</td><td>2030</td><td>署名ならML-DSA/SLH-DSA、鍵交換・暗号化ならML-KEM-768/1024</td></tr>
+<tr><td>9</td><td><span class="sev sev-migrate">要移行</span></td><td><a href='#a9'>証明書の公開鍵(CN=test.local): RSA-2048</a></td><td>keys/server.crt</td><td>2030</td><td>署名ならML-DSA/SLH-DSA、鍵交換・暗号化ならML-KEM-768/1024</td></tr>
+<tr><td>10</td><td><span class="sev sev-migrate">要移行</span></td><td><a href='#a10'>証明書の署名: SHA256withRSA(CN=test.local)</a></td><td>keys/server.crt</td><td>2030</td><td>ML-DSA(FIPS 204)またはSLH-DSA(FIPS 205)。移行期間は従来の署名との併用も検討</td></tr>
+<tr><td>11</td><td><span class="sev sev-migrate">要移行</span></td><td><a href='#a11'>ECDSA P-384</a></td><td>js/index.ts:7</td><td>2035</td><td>ML-DSA(FIPS 204)またはSLH-DSA(FIPS 205)。移行期間は従来の署名との併用も検討</td></tr>
+<tr><td>12</td><td><span class="sev sev-migrate">要移行</span></td><td><a href='#a12'>ECDSA secp256r1</a></td><td>py/app.py:8</td><td>2035</td><td>ML-DSA(FIPS 204)またはSLH-DSA(FIPS 205)。移行期間は従来の署名との併用も検討</td></tr>
+<tr><td>13</td><td><span class="sev sev-migrate">要移行</span></td><td><a href='#a13'>RSA PKCS1Padding</a></td><td>java/Crypto.java:4</td><td>2035</td><td>ML-KEM-768/1024(CRYPTREC表2)。移行期間はX25519MLKEM768などのハイブリッド鍵交換</td></tr>
+<tr><td>14</td><td><span class="sev sev-migrate">要移行</span></td><td><a href='#a14'>RSA-3072</a></td><td>java/Crypto.java:7</td><td>2035</td><td>署名ならML-DSA/SLH-DSA、鍵交換・暗号化ならML-KEM-768/1024</td></tr>
+<tr><td>15</td><td><span class="sev sev-migrate">要移行</span></td><td><a href='#a15'>RSA-4096</a></td><td>go/main.go:10</td><td>2035</td><td>署名ならML-DSA/SLH-DSA、鍵交換・暗号化ならML-KEM-768/1024</td></tr>
+<tr><td>16</td><td><span class="sev sev-migrate">要移行</span></td><td><a href='#a16'>SHA256withECDSA</a></td><td>java/Crypto.java:6</td><td>2035</td><td>ML-DSA(FIPS 204)またはSLH-DSA(FIPS 205)。移行期間は従来の署名との併用も検討</td></tr>
+<tr><td>17</td><td><span class="sev sev-migrate">要移行</span></td><td><a href='#a17'>X25519</a></td><td>go/main.go:11, c/enc.c:5, conf/sshd_config:1</td><td>2035</td><td>ML-KEM-768/1024(CRYPTREC表2)。移行期間はX25519MLKEM768などのハイブリッド鍵交換</td></tr>
+<tr><td>18</td><td><span class="sev sev-review">要確認</span></td><td><a href='#a18'>AES-ECB</a></td><td>py/app.py:9, java/Crypto.java:3</td><td>—</td><td>GCMやCCMなどの認証付き暗号モード</td></tr>
+<tr><td>19</td><td><span class="sev sev-review">要確認</span></td><td><a href='#a19'>AES-GCM</a></td><td>py/app.py:12</td><td>—</td><td>—</td></tr>
+<tr><td>20</td><td><span class="sev sev-review">要確認</span></td><td><a href='#a20'>SHA256</a></td><td>c/enc.c:4</td><td>—</td><td>SHA-384/512またはSHA3-384/512(長期の保護)</td></tr>
+<tr><td>21</td><td><span class="sev sev-review">要確認</span></td><td><a href='#a21'>aes-128-ecb</a></td><td>js/index.ts:3</td><td>—</td><td>GCMやCCMなどの認証付き暗号モード</td></tr>
+</table>
+<h2>暗号の利用箇所ごとの判定</h2>
+<h3 id='a1'>1. DH-1024 <span class="sev sev-prohibited">利用不可</span></h3><ul>
+<li>内容: DH、鍵共有、鍵長1024ビット</li>
+<li>セキュリティ強度(古典計算機に対して): 80ビット</li>
+<li>量子計算機に弱い公開鍵暗号: はい</li>
+<li>CRYPTREC暗号リスト: 電子政府推奨暗号(表1)</li>
+<li>場所: conf/sshd_config:1</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>conf/sshd_config:1: KexAlgorithms mlkem768x25519-sha256,curve25519-sha256,diffie-hellman-group14-sha256,diffie-hellman-group1-sha1</code></li>
+<li>推奨する移行先: ML-KEM-768/1024(CRYPTREC表2)。移行期間はX25519MLKEM768などのハイブリッド鍵交換</li>
+</ul>
+<div class='finding'><p><span class="sev sev-prohibited">利用不可</span> <strong>セキュリティ強度が112ビット未満</strong></p><p>セキュリティ強度が112ビットに満たないため、新規の暗号化・署名には使えません。RSAなら3072ビット以上、楕円曲線ならP-256以上、ブロック暗号ならAESなどへ移行してください。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0003-2022r1.pdf'>暗号強度要件(アルゴリズム及び鍵長選択)に関する設定基準 LS-0003-2022R1</a> — 表2〜表4(強度の対応)、表5(新規生成の利用期間)(ルール <code>JP-LS0003-BELOW-112</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-migrate">要移行</span> <strong>量子計算機に弱い公開鍵暗号(政府方針: 原則2035年までに移行)</strong>(期限: 2035)</p><p>政府機関等は原則2035年までに耐量子計算機暗号(PQC)へ移行する方針です。機微な情報や長期間の保護が必要な情報を扱うシステムは、より早い移行を検討するとされています。工程表は2026年度に策定されます。</p>
+<p class='src'>根拠: <a href='https://atmarkit.itmedia.co.jp/ait/articles/2512/08/news045.html'>政府機関等における耐量子計算機暗号(PQC)への移行について(中間とりまとめ)</a> — 移行の目標時期・優先順位(ルール <code>JP-NCO-QV-2035</code>)</p>
+</div>
+<h3 id='a2'>2. MD5 <span class="sev sev-prohibited">利用不可</span></h3><ul>
+<li>内容: MD5、ハッシュ関数</li>
+<li>セキュリティ強度(古典計算機に対して): 64ビット</li>
+<li>量子計算機に弱い公開鍵暗号: いいえ</li>
+<li>CRYPTREC暗号リスト: 掲載なし</li>
+<li>場所: py/app.py:6, go/main.go:4</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>py/app.py:6: h = hashlib.md5(b&quot;x&quot;).hexdigest() / go/main.go:4: &quot;crypto/md5&quot;</code></li>
+<li>推奨する移行先: SHA-256以上(長期の保護にはSHA-384/512)</li>
+</ul>
+<div class='finding'><p><span class="sev sev-prohibited">利用不可</span> <strong>セキュリティ強度が112ビット未満</strong></p><p>セキュリティ強度が112ビットに満たないため、新規の暗号化・署名には使えません。RSAなら3072ビット以上、楕円曲線ならP-256以上、ブロック暗号ならAESなどへ移行してください。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0003-2022r1.pdf'>暗号強度要件(アルゴリズム及び鍵長選択)に関する設定基準 LS-0003-2022R1</a> — 表2〜表4(強度の対応)、表5(新規生成の利用期間)(ルール <code>JP-LS0003-BELOW-112</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-review">要確認</span> <strong>CRYPTREC暗号リストに掲載なし</strong></p><p>CRYPTREC暗号リストのどのリストにも掲載されていない暗号です。政府調達で参照すべき暗号には当たりません。掲載されている暗号への置き換えを検討してください。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0001-2022r2.pdf'>電子政府における調達のために参照すべき暗号のリスト(CRYPTREC暗号リスト)LS-0001-2022R2</a> — 電子政府推奨暗号リスト・推奨候補暗号リスト・運用監視暗号リスト(ルール <code>JP-CRYPTREC-UNLISTED</code>)</p>
+</div>
+<p class='note'>補足: ハッシュ関数の強度は、署名などで必要な衝突困難性で評価しています。キャッシュのキーやチェックサムなど、セキュリティに関わらない用途なら対象外の場合があります。</p>
+<p class='note'>補足: パッケージを読み込んでいます。実際の使い方を確認してください。</p>
+<h3 id='a3'>3. SHA-1 <span class="sev sev-prohibited">利用不可</span></h3><ul>
+<li>内容: SHA-1、ハッシュ関数</li>
+<li>セキュリティ強度(古典計算機に対して): 80ビット</li>
+<li>量子計算機に弱い公開鍵暗号: いいえ</li>
+<li>CRYPTREC暗号リスト: 運用監視暗号</li>
+<li>場所: java/Crypto.java:5, js/index.ts:2</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>java/Crypto.java:5: MessageDigest md = MessageDigest.getInstance(&quot;SHA-1&quot;); / js/index.ts:2: const h = crypto.createHash(&quot;sha1&quot;);</code></li>
+<li>推奨する移行先: SHA-256以上(長期の保護にはSHA-384/512)</li>
+</ul>
+<div class='finding'><p><span class="sev sev-prohibited">利用不可</span> <strong>セキュリティ強度が112ビット未満</strong></p><p>セキュリティ強度が112ビットに満たないため、新規の暗号化・署名には使えません。RSAなら3072ビット以上、楕円曲線ならP-256以上、ブロック暗号ならAESなどへ移行してください。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0003-2022r1.pdf'>暗号強度要件(アルゴリズム及び鍵長選択)に関する設定基準 LS-0003-2022R1</a> — 表2〜表4(強度の対応)、表5(新規生成の利用期間)(ルール <code>JP-LS0003-BELOW-112</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-migrate">要移行</span> <strong>CRYPTREC運用監視暗号リストに掲載</strong></p><p>運用監視暗号リストの暗号は、互換性維持のための継続利用のみ容認されています。代わりの暗号があれば速やかに対応し、新しいデータから順に切り替えてください(LS-0003「移行の考え方」)。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0001-2022r2.pdf'>電子政府における調達のために参照すべき暗号のリスト(CRYPTREC暗号リスト)LS-0001-2022R2</a> — 運用監視暗号リスト(ルール <code>JP-CRYPTREC-MONITORED</code>)</p>
+</div>
+<p class='note'>補足: ハッシュ関数の強度は、署名などで必要な衝突困難性で評価しています。キャッシュのキーやチェックサムなど、セキュリティに関わらない用途なら対象外の場合があります。</p>
+<h3 id='a4'>4. TLS 1.0(設定) <span class="sev sev-prohibited">利用不可</span></h3><ul>
+<li>内容: TLS 1.0</li>
+<li>量子計算機に弱い公開鍵暗号: いいえ</li>
+<li>場所: go/main.go:13, conf/nginx.conf:2</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>go/main.go:13: cfg := &amp;tls.Config{MinVersion: tls.VersionTLS10, CurvePreferences: []tls.CurveID{tls.X25519MLKEM768}} / conf/nginx.conf:2: ssl_protocols TLSv1 TLSv1.1 TLSv1.2;</code></li>
+<li>推奨する移行先: TLS 1.2以上(できればTLS 1.3)のみを有効にする</li>
+</ul>
+<div class='finding'><p><span class="sev sev-prohibited">利用不可</span> <strong>TLS 1.0 / TLS 1.1 が有効</strong></p><p>TLS 1.0とTLS 1.1は、RFC 8996で廃止され、使ってはならないとされています。サーバーの設定で無効にし、TLS 1.2以上(できればTLS 1.3)のみを有効にしてください。</p>
+<p class='src'>根拠: <a href='https://www.rfc-editor.org/rfc/rfc8996'>RFC 8996: Deprecating TLS 1.0 and TLS 1.1</a> — Section 1(TLS 1.0・1.1の廃止)(ルール <code>TLS-OLD-VERSION</code>)</p>
+</div>
+<h3 id='a5'>5. TLS 1.1(設定) <span class="sev sev-prohibited">利用不可</span></h3><ul>
+<li>内容: TLS 1.1</li>
+<li>量子計算機に弱い公開鍵暗号: いいえ</li>
+<li>場所: conf/nginx.conf:2</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>conf/nginx.conf:2: ssl_protocols TLSv1 TLSv1.1 TLSv1.2;</code></li>
+<li>推奨する移行先: TLS 1.2以上(できればTLS 1.3)のみを有効にする</li>
+</ul>
+<div class='finding'><p><span class="sev sev-prohibited">利用不可</span> <strong>TLS 1.0 / TLS 1.1 が有効</strong></p><p>TLS 1.0とTLS 1.1は、RFC 8996で廃止され、使ってはならないとされています。サーバーの設定で無効にし、TLS 1.2以上(できればTLS 1.3)のみを有効にしてください。</p>
+<p class='src'>根拠: <a href='https://www.rfc-editor.org/rfc/rfc8996'>RFC 8996: Deprecating TLS 1.0 and TLS 1.1</a> — Section 1(TLS 1.0・1.1の廃止)(ルール <code>TLS-OLD-VERSION</code>)</p>
+</div>
+<h3 id='a6'>6. 3DES-CBC <span class="sev sev-migrate">要移行</span></h3><ul>
+<li>内容: 3DES、ブロック暗号、CBCモード</li>
+<li>セキュリティ強度(古典計算機に対して): 112ビット</li>
+<li>量子計算機に弱い公開鍵暗号: いいえ</li>
+<li>CRYPTREC暗号リスト: 運用監視暗号</li>
+<li>場所: py/app.py:11, c/enc.c:3</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>py/app.py:11: legacy = DES3.new(k, DES3.MODE_CBC, iv) / c/enc.c:3: EVP_EncryptInit_ex(ctx, EVP_des_ede3_cbc(), NULL, key, iv);</code></li>
+<li>推奨する移行先: AES-256(GCMなどの認証付き暗号モード)</li>
+</ul>
+<div class='finding'><p><span class="sev sev-migrate">要移行</span> <strong>CRYPTREC運用監視暗号リストに掲載</strong></p><p>運用監視暗号リストの暗号は、互換性維持のための継続利用のみ容認されています。代わりの暗号があれば速やかに対応し、新しいデータから順に切り替えてください(LS-0003「移行の考え方」)。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0001-2022r2.pdf'>電子政府における調達のために参照すべき暗号のリスト(CRYPTREC暗号リスト)LS-0001-2022R2</a> — 運用監視暗号リスト(ルール <code>JP-CRYPTREC-MONITORED</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-migrate">要移行</span> <strong>セキュリティ強度112ビット(2030年まで限定的に許容)</strong>(期限: 2030)</p><p>112ビット強度(RSA-2048、P-224、3-key Triple DESなど)は、2030年までは互換性維持などに限って許容され、2031年以降は移行完遂期間、2041年以降は利用不可です。新規の保護には128ビット以上を選んでください。 判定日時点: 2030年までは、既存システムとの互換性維持などに限って許容されます。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0003-2022r1.pdf'>暗号強度要件(アルゴリズム及び鍵長選択)に関する設定基準 LS-0003-2022R1</a> — 表5 新規生成の利用期間(112ビット)(ルール <code>JP-LS0003-112</code>)</p>
+</div>
+<h3 id='a7'>7. DH-2048 <span class="sev sev-migrate">要移行</span></h3><ul>
+<li>内容: DH、鍵共有、鍵長2048ビット</li>
+<li>セキュリティ強度(古典計算機に対して): 112ビット</li>
+<li>量子計算機に弱い公開鍵暗号: はい</li>
+<li>CRYPTREC暗号リスト: 電子政府推奨暗号(表1)</li>
+<li>場所: conf/sshd_config:1</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>conf/sshd_config:1: KexAlgorithms mlkem768x25519-sha256,curve25519-sha256,diffie-hellman-group14-sha256,diffie-hellman-group1-sha1</code></li>
+<li>推奨する移行先: ML-KEM-768/1024(CRYPTREC表2)。移行期間はX25519MLKEM768などのハイブリッド鍵交換</li>
+</ul>
+<div class='finding'><p><span class="sev sev-migrate">要移行</span> <strong>セキュリティ強度112ビット(2030年まで限定的に許容)</strong>(期限: 2030)</p><p>112ビット強度(RSA-2048、P-224、3-key Triple DESなど)は、2030年までは互換性維持などに限って許容され、2031年以降は移行完遂期間、2041年以降は利用不可です。新規の保護には128ビット以上を選んでください。 判定日時点: 2030年までは、既存システムとの互換性維持などに限って許容されます。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0003-2022r1.pdf'>暗号強度要件(アルゴリズム及び鍵長選択)に関する設定基準 LS-0003-2022R1</a> — 表5 新規生成の利用期間(112ビット)(ルール <code>JP-LS0003-112</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-migrate">要移行</span> <strong>量子計算機に弱い公開鍵暗号(政府方針: 原則2035年までに移行)</strong>(期限: 2035)</p><p>政府機関等は原則2035年までに耐量子計算機暗号(PQC)へ移行する方針です。機微な情報や長期間の保護が必要な情報を扱うシステムは、より早い移行を検討するとされています。工程表は2026年度に策定されます。</p>
+<p class='src'>根拠: <a href='https://atmarkit.itmedia.co.jp/ait/articles/2512/08/news045.html'>政府機関等における耐量子計算機暗号(PQC)への移行について(中間とりまとめ)</a> — 移行の目標時期・優先順位(ルール <code>JP-NCO-QV-2035</code>)</p>
+</div>
+<h3 id='a8'>8. RSA-2048 <span class="sev sev-migrate">要移行</span></h3><ul>
+<li>内容: RSA、公開鍵暗号(用途不明)、鍵長2048ビット</li>
+<li>セキュリティ強度(古典計算機に対して): 112ビット</li>
+<li>量子計算機に弱い公開鍵暗号: はい</li>
+<li>CRYPTREC暗号リスト: 表1または運用監視(要確認)</li>
+<li>場所: py/app.py:7, js/index.ts:4</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>py/app.py:7: key = rsa.generate_private_key(public_exponent=65537, key_size=2048) / js/index.ts:4: const { publicKey } = crypto.generateKeyPairSync(&quot;rsa&quot;, {</code></li>
+<li>推奨する移行先: 署名ならML-DSA/SLH-DSA、鍵交換・暗号化ならML-KEM-768/1024</li>
+</ul>
+<div class='finding'><p><span class="sev sev-migrate">要移行</span> <strong>セキュリティ強度112ビット(2030年まで限定的に許容)</strong>(期限: 2030)</p><p>112ビット強度(RSA-2048、P-224、3-key Triple DESなど)は、2030年までは互換性維持などに限って許容され、2031年以降は移行完遂期間、2041年以降は利用不可です。新規の保護には128ビット以上を選んでください。 判定日時点: 2030年までは、既存システムとの互換性維持などに限って許容されます。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0003-2022r1.pdf'>暗号強度要件(アルゴリズム及び鍵長選択)に関する設定基準 LS-0003-2022R1</a> — 表5 新規生成の利用期間(112ビット)(ルール <code>JP-LS0003-112</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-migrate">要移行</span> <strong>量子計算機に弱い公開鍵暗号(政府方針: 原則2035年までに移行)</strong>(期限: 2035)</p><p>政府機関等は原則2035年までに耐量子計算機暗号(PQC)へ移行する方針です。機微な情報や長期間の保護が必要な情報を扱うシステムは、より早い移行を検討するとされています。工程表は2026年度に策定されます。</p>
+<p class='src'>根拠: <a href='https://atmarkit.itmedia.co.jp/ait/articles/2512/08/news045.html'>政府機関等における耐量子計算機暗号(PQC)への移行について(中間とりまとめ)</a> — 移行の目標時期・優先順位(ルール <code>JP-NCO-QV-2035</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-review">要確認</span> <strong>RSAのパディング方式が不明</strong></p><p>RSAのパディング方式がCBOMから分かりません。暗号化の場合、RSA-OAEPは表1に、RSAES-PKCS1-v1_5は運用監視暗号リストに掲載されており、扱いが異なります。実際の方式を確認してください。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0001-2022r2.pdf'>電子政府における調達のために参照すべき暗号のリスト(CRYPTREC暗号リスト)LS-0001-2022R2</a> — 表1 現行暗号リスト(公開鍵暗号)、運用監視暗号リスト(ルール <code>JP-CRYPTREC-AMBIGUOUS-RSA</code>)</p>
+</div>
+<p class='note'>補足: RSAの用途(署名か暗号化か)をCBOMから判別できませんでした。</p>
+<h3 id='a9'>9. 証明書の公開鍵(CN=test.local): RSA-2048 <span class="sev sev-migrate">要移行</span></h3><ul>
+<li>内容: RSA、公開鍵暗号(用途不明)、鍵長2048ビット</li>
+<li>セキュリティ強度(古典計算機に対して): 112ビット</li>
+<li>量子計算機に弱い公開鍵暗号: はい</li>
+<li>CRYPTREC暗号リスト: 表1または運用監視(要確認)</li>
+<li>場所: keys/server.crt</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>推奨する移行先: 署名ならML-DSA/SLH-DSA、鍵交換・暗号化ならML-KEM-768/1024</li>
+</ul>
+<div class='finding'><p><span class="sev sev-migrate">要移行</span> <strong>セキュリティ強度112ビット(2030年まで限定的に許容)</strong>(期限: 2030)</p><p>112ビット強度(RSA-2048、P-224、3-key Triple DESなど)は、2030年までは互換性維持などに限って許容され、2031年以降は移行完遂期間、2041年以降は利用不可です。新規の保護には128ビット以上を選んでください。 判定日時点: 2030年までは、既存システムとの互換性維持などに限って許容されます。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0003-2022r1.pdf'>暗号強度要件(アルゴリズム及び鍵長選択)に関する設定基準 LS-0003-2022R1</a> — 表5 新規生成の利用期間(112ビット)(ルール <code>JP-LS0003-112</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-migrate">要移行</span> <strong>量子計算機に弱い公開鍵暗号(政府方針: 原則2035年までに移行)</strong>(期限: 2035)</p><p>政府機関等は原則2035年までに耐量子計算機暗号(PQC)へ移行する方針です。機微な情報や長期間の保護が必要な情報を扱うシステムは、より早い移行を検討するとされています。工程表は2026年度に策定されます。</p>
+<p class='src'>根拠: <a href='https://atmarkit.itmedia.co.jp/ait/articles/2512/08/news045.html'>政府機関等における耐量子計算機暗号(PQC)への移行について(中間とりまとめ)</a> — 移行の目標時期・優先順位(ルール <code>JP-NCO-QV-2035</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-review">要確認</span> <strong>RSAのパディング方式が不明</strong></p><p>RSAのパディング方式がCBOMから分かりません。暗号化の場合、RSA-OAEPは表1に、RSAES-PKCS1-v1_5は運用監視暗号リストに掲載されており、扱いが異なります。実際の方式を確認してください。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0001-2022r2.pdf'>電子政府における調達のために参照すべき暗号のリスト(CRYPTREC暗号リスト)LS-0001-2022R2</a> — 表1 現行暗号リスト(公開鍵暗号)、運用監視暗号リスト(ルール <code>JP-CRYPTREC-AMBIGUOUS-RSA</code>)</p>
+</div>
+<p class='note'>補足: RSAの用途(署名か暗号化か)をCBOMから判別できませんでした。</p>
+<h3 id='a10'>10. 証明書の署名: SHA256withRSA(CN=test.local) <span class="sev sev-migrate">要移行</span></h3><ul>
+<li>内容: RSA、署名、鍵長2048ビット、ハッシュSHA-256</li>
+<li>セキュリティ強度(古典計算機に対して): 112ビット</li>
+<li>量子計算機に弱い公開鍵暗号: はい</li>
+<li>CRYPTREC暗号リスト: 電子政府推奨暗号(表1)</li>
+<li>場所: keys/server.crt</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>推奨する移行先: ML-DSA(FIPS 204)またはSLH-DSA(FIPS 205)。移行期間は従来の署名との併用も検討</li>
+</ul>
+<div class='finding'><p><span class="sev sev-migrate">要移行</span> <strong>セキュリティ強度112ビット(2030年まで限定的に許容)</strong>(期限: 2030)</p><p>112ビット強度(RSA-2048、P-224、3-key Triple DESなど)は、2030年までは互換性維持などに限って許容され、2031年以降は移行完遂期間、2041年以降は利用不可です。新規の保護には128ビット以上を選んでください。 判定日時点: 2030年までは、既存システムとの互換性維持などに限って許容されます。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0003-2022r1.pdf'>暗号強度要件(アルゴリズム及び鍵長選択)に関する設定基準 LS-0003-2022R1</a> — 表5 新規生成の利用期間(112ビット)(ルール <code>JP-LS0003-112</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-migrate">要移行</span> <strong>量子計算機に弱い公開鍵暗号(政府方針: 原則2035年までに移行)</strong>(期限: 2035)</p><p>政府機関等は原則2035年までに耐量子計算機暗号(PQC)へ移行する方針です。機微な情報や長期間の保護が必要な情報を扱うシステムは、より早い移行を検討するとされています。工程表は2026年度に策定されます。</p>
+<p class='src'>根拠: <a href='https://atmarkit.itmedia.co.jp/ait/articles/2512/08/news045.html'>政府機関等における耐量子計算機暗号(PQC)への移行について(中間とりまとめ)</a> — 移行の目標時期・優先順位(ルール <code>JP-NCO-QV-2035</code>)</p>
+</div>
+<p class='note'>補足: 証明書の有効期限: 2027-12-03</p>
+<h3 id='a11'>11. ECDSA P-384 <span class="sev sev-migrate">要移行</span></h3><ul>
+<li>内容: ECDSA、署名、曲線P-384</li>
+<li>セキュリティ強度(古典計算機に対して): 192ビット</li>
+<li>量子計算機に弱い公開鍵暗号: はい</li>
+<li>CRYPTREC暗号リスト: 電子政府推奨暗号(表1)</li>
+<li>場所: js/index.ts:7</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>js/index.ts:7: const k2 = await crypto.subtle.generateKey({ name: &quot;ECDSA&quot;, namedCurve: &quot;P-384&quot; }, true, [&quot;sign&quot;]);</code></li>
+<li>推奨する移行先: ML-DSA(FIPS 204)またはSLH-DSA(FIPS 205)。移行期間は従来の署名との併用も検討</li>
+</ul>
+<div class='finding'><p><span class="sev sev-migrate">要移行</span> <strong>量子計算機に弱い公開鍵暗号(政府方針: 原則2035年までに移行)</strong>(期限: 2035)</p><p>政府機関等は原則2035年までに耐量子計算機暗号(PQC)へ移行する方針です。機微な情報や長期間の保護が必要な情報を扱うシステムは、より早い移行を検討するとされています。工程表は2026年度に策定されます。</p>
+<p class='src'>根拠: <a href='https://atmarkit.itmedia.co.jp/ait/articles/2512/08/news045.html'>政府機関等における耐量子計算機暗号(PQC)への移行について(中間とりまとめ)</a> — 移行の目標時期・優先順位(ルール <code>JP-NCO-QV-2035</code>)</p>
+</div>
+<h3 id='a12'>12. ECDSA secp256r1 <span class="sev sev-migrate">要移行</span></h3><ul>
+<li>内容: ECDSA、署名、曲線P-256</li>
+<li>セキュリティ強度(古典計算機に対して): 128ビット</li>
+<li>量子計算機に弱い公開鍵暗号: はい</li>
+<li>CRYPTREC暗号リスト: 電子政府推奨暗号(表1)</li>
+<li>場所: py/app.py:8</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>py/app.py:8: ek = ec.generate_private_key(ec.SECP256R1())</code></li>
+<li>推奨する移行先: ML-DSA(FIPS 204)またはSLH-DSA(FIPS 205)。移行期間は従来の署名との併用も検討</li>
+</ul>
+<div class='finding'><p><span class="sev sev-migrate">要移行</span> <strong>量子計算機に弱い公開鍵暗号(政府方針: 原則2035年までに移行)</strong>(期限: 2035)</p><p>政府機関等は原則2035年までに耐量子計算機暗号(PQC)へ移行する方針です。機微な情報や長期間の保護が必要な情報を扱うシステムは、より早い移行を検討するとされています。工程表は2026年度に策定されます。</p>
+<p class='src'>根拠: <a href='https://atmarkit.itmedia.co.jp/ait/articles/2512/08/news045.html'>政府機関等における耐量子計算機暗号(PQC)への移行について(中間とりまとめ)</a> — 移行の目標時期・優先順位(ルール <code>JP-NCO-QV-2035</code>)</p>
+</div>
+<p class='note'>補足: 署名用か鍵共有用かは、コードの前後を確認してください。</p>
+<h3 id='a13'>13. RSA PKCS1Padding <span class="sev sev-migrate">要移行</span></h3><ul>
+<li>内容: RSA、公開鍵暗号(暗号化)</li>
+<li>量子計算機に弱い公開鍵暗号: はい</li>
+<li>CRYPTREC暗号リスト: 運用監視暗号</li>
+<li>場所: java/Crypto.java:4</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>java/Crypto.java:4: Cipher r = Cipher.getInstance(&quot;RSA/ECB/PKCS1Padding&quot;);</code></li>
+<li>推奨する移行先: ML-KEM-768/1024(CRYPTREC表2)。移行期間はX25519MLKEM768などのハイブリッド鍵交換</li>
+</ul>
+<div class='finding'><p><span class="sev sev-migrate">要移行</span> <strong>CRYPTREC運用監視暗号リストに掲載</strong></p><p>運用監視暗号リストの暗号は、互換性維持のための継続利用のみ容認されています。代わりの暗号があれば速やかに対応し、新しいデータから順に切り替えてください(LS-0003「移行の考え方」)。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0001-2022r2.pdf'>電子政府における調達のために参照すべき暗号のリスト(CRYPTREC暗号リスト)LS-0001-2022R2</a> — 運用監視暗号リスト(ルール <code>JP-CRYPTREC-MONITORED</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-migrate">要移行</span> <strong>量子計算機に弱い公開鍵暗号(政府方針: 原則2035年までに移行)</strong>(期限: 2035)</p><p>政府機関等は原則2035年までに耐量子計算機暗号(PQC)へ移行する方針です。機微な情報や長期間の保護が必要な情報を扱うシステムは、より早い移行を検討するとされています。工程表は2026年度に策定されます。</p>
+<p class='src'>根拠: <a href='https://atmarkit.itmedia.co.jp/ait/articles/2512/08/news045.html'>政府機関等における耐量子計算機暗号(PQC)への移行について(中間とりまとめ)</a> — 移行の目標時期・優先順位(ルール <code>JP-NCO-QV-2035</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-review">要確認</span> <strong>鍵長などが分からず強度を判定できない</strong></p><p>CBOMに鍵長・曲線・出力長の情報がないため、セキュリティ強度を判定できませんでした。実際の設定を確認してください。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0003-2022r1.pdf'>暗号強度要件(アルゴリズム及び鍵長選択)に関する設定基準 LS-0003-2022R1</a> — 表2〜表4(アルゴリズムと鍵長の対応)(ルール <code>JP-LS0003-UNKNOWN</code>)</p>
+</div>
+<p class='note'>補足: 鍵長をCBOMから判別できませんでした。</p>
+<h3 id='a14'>14. RSA-3072 <span class="sev sev-migrate">要移行</span></h3><ul>
+<li>内容: RSA、公開鍵暗号(用途不明)、鍵長3072ビット</li>
+<li>セキュリティ強度(古典計算機に対して): 128ビット</li>
+<li>量子計算機に弱い公開鍵暗号: はい</li>
+<li>CRYPTREC暗号リスト: 表1または運用監視(要確認)</li>
+<li>場所: java/Crypto.java:7</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>java/Crypto.java:7: KeyPairGenerator kpg = KeyPairGenerator.getInstance(&quot;RSA&quot;);</code></li>
+<li>推奨する移行先: 署名ならML-DSA/SLH-DSA、鍵交換・暗号化ならML-KEM-768/1024</li>
+</ul>
+<div class='finding'><p><span class="sev sev-migrate">要移行</span> <strong>量子計算機に弱い公開鍵暗号(政府方針: 原則2035年までに移行)</strong>(期限: 2035)</p><p>政府機関等は原則2035年までに耐量子計算機暗号(PQC)へ移行する方針です。機微な情報や長期間の保護が必要な情報を扱うシステムは、より早い移行を検討するとされています。工程表は2026年度に策定されます。</p>
+<p class='src'>根拠: <a href='https://atmarkit.itmedia.co.jp/ait/articles/2512/08/news045.html'>政府機関等における耐量子計算機暗号(PQC)への移行について(中間とりまとめ)</a> — 移行の目標時期・優先順位(ルール <code>JP-NCO-QV-2035</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-review">要確認</span> <strong>RSAのパディング方式が不明</strong></p><p>RSAのパディング方式がCBOMから分かりません。暗号化の場合、RSA-OAEPは表1に、RSAES-PKCS1-v1_5は運用監視暗号リストに掲載されており、扱いが異なります。実際の方式を確認してください。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0001-2022r2.pdf'>電子政府における調達のために参照すべき暗号のリスト(CRYPTREC暗号リスト)LS-0001-2022R2</a> — 表1 現行暗号リスト(公開鍵暗号)、運用監視暗号リスト(ルール <code>JP-CRYPTREC-AMBIGUOUS-RSA</code>)</p>
+</div>
+<p class='note'>補足: RSAの用途(署名か暗号化か)をCBOMから判別できませんでした。</p>
+<h3 id='a15'>15. RSA-4096 <span class="sev sev-migrate">要移行</span></h3><ul>
+<li>内容: RSA、公開鍵暗号(用途不明)、鍵長4096ビット</li>
+<li>セキュリティ強度(古典計算機に対して): 128ビット</li>
+<li>量子計算機に弱い公開鍵暗号: はい</li>
+<li>CRYPTREC暗号リスト: 表1または運用監視(要確認)</li>
+<li>場所: go/main.go:10</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>go/main.go:10: k, _ := rsa.GenerateKey(rand.Reader, 4096)</code></li>
+<li>推奨する移行先: 署名ならML-DSA/SLH-DSA、鍵交換・暗号化ならML-KEM-768/1024</li>
+</ul>
+<div class='finding'><p><span class="sev sev-migrate">要移行</span> <strong>量子計算機に弱い公開鍵暗号(政府方針: 原則2035年までに移行)</strong>(期限: 2035)</p><p>政府機関等は原則2035年までに耐量子計算機暗号(PQC)へ移行する方針です。機微な情報や長期間の保護が必要な情報を扱うシステムは、より早い移行を検討するとされています。工程表は2026年度に策定されます。</p>
+<p class='src'>根拠: <a href='https://atmarkit.itmedia.co.jp/ait/articles/2512/08/news045.html'>政府機関等における耐量子計算機暗号(PQC)への移行について(中間とりまとめ)</a> — 移行の目標時期・優先順位(ルール <code>JP-NCO-QV-2035</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-review">要確認</span> <strong>RSAのパディング方式が不明</strong></p><p>RSAのパディング方式がCBOMから分かりません。暗号化の場合、RSA-OAEPは表1に、RSAES-PKCS1-v1_5は運用監視暗号リストに掲載されており、扱いが異なります。実際の方式を確認してください。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0001-2022r2.pdf'>電子政府における調達のために参照すべき暗号のリスト(CRYPTREC暗号リスト)LS-0001-2022R2</a> — 表1 現行暗号リスト(公開鍵暗号)、運用監視暗号リスト(ルール <code>JP-CRYPTREC-AMBIGUOUS-RSA</code>)</p>
+</div>
+<p class='note'>補足: RSAの用途(署名か暗号化か)をCBOMから判別できませんでした。</p>
+<h3 id='a16'>16. SHA256withECDSA <span class="sev sev-migrate">要移行</span></h3><ul>
+<li>内容: ECDSA、署名、ハッシュSHA-256</li>
+<li>量子計算機に弱い公開鍵暗号: はい</li>
+<li>CRYPTREC暗号リスト: 電子政府推奨暗号(表1)</li>
+<li>場所: java/Crypto.java:6</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>java/Crypto.java:6: Signature s = Signature.getInstance(&quot;SHA256withECDSA&quot;);</code></li>
+<li>推奨する移行先: ML-DSA(FIPS 204)またはSLH-DSA(FIPS 205)。移行期間は従来の署名との併用も検討</li>
+</ul>
+<div class='finding'><p><span class="sev sev-migrate">要移行</span> <strong>量子計算機に弱い公開鍵暗号(政府方針: 原則2035年までに移行)</strong>(期限: 2035)</p><p>政府機関等は原則2035年までに耐量子計算機暗号(PQC)へ移行する方針です。機微な情報や長期間の保護が必要な情報を扱うシステムは、より早い移行を検討するとされています。工程表は2026年度に策定されます。</p>
+<p class='src'>根拠: <a href='https://atmarkit.itmedia.co.jp/ait/articles/2512/08/news045.html'>政府機関等における耐量子計算機暗号(PQC)への移行について(中間とりまとめ)</a> — 移行の目標時期・優先順位(ルール <code>JP-NCO-QV-2035</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-review">要確認</span> <strong>鍵長などが分からず強度を判定できない</strong></p><p>CBOMに鍵長・曲線・出力長の情報がないため、セキュリティ強度を判定できませんでした。実際の設定を確認してください。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0003-2022r1.pdf'>暗号強度要件(アルゴリズム及び鍵長選択)に関する設定基準 LS-0003-2022R1</a> — 表2〜表4(アルゴリズムと鍵長の対応)(ルール <code>JP-LS0003-UNKNOWN</code>)</p>
+</div>
+<p class='note'>補足: 楕円曲線の種類をCBOMから判別できませんでした。</p>
+<h3 id='a17'>17. X25519 <span class="sev sev-migrate">要移行</span></h3><ul>
+<li>内容: ECDH、鍵共有、曲線25519</li>
+<li>セキュリティ強度(古典計算機に対して): 128ビット</li>
+<li>量子計算機に弱い公開鍵暗号: はい</li>
+<li>CRYPTREC暗号リスト: 電子政府推奨暗号(表1)</li>
+<li>場所: go/main.go:11, c/enc.c:5, conf/sshd_config:1</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>go/main.go:11: e := ecdh.X25519() / c/enc.c:5: EVP_PKEY_CTX *p = EVP_PKEY_CTX_new_id(EVP_PKEY_X25519, NULL); / conf/sshd_config:1: KexAlgorithms mlkem768x25519-sha256,curve25519-sha256,diffie-hellman-group14-sha256,diffie-hellman-group1-sha1</code></li>
+<li>推奨する移行先: ML-KEM-768/1024(CRYPTREC表2)。移行期間はX25519MLKEM768などのハイブリッド鍵交換</li>
+</ul>
+<div class='finding'><p><span class="sev sev-migrate">要移行</span> <strong>量子計算機に弱い公開鍵暗号(政府方針: 原則2035年までに移行)</strong>(期限: 2035)</p><p>政府機関等は原則2035年までに耐量子計算機暗号(PQC)へ移行する方針です。機微な情報や長期間の保護が必要な情報を扱うシステムは、より早い移行を検討するとされています。工程表は2026年度に策定されます。</p>
+<p class='src'>根拠: <a href='https://atmarkit.itmedia.co.jp/ait/articles/2512/08/news045.html'>政府機関等における耐量子計算機暗号(PQC)への移行について(中間とりまとめ)</a> — 移行の目標時期・優先順位(ルール <code>JP-NCO-QV-2035</code>)</p>
+</div>
+<h3 id='a18'>18. AES-ECB <span class="sev sev-review">要確認</span></h3><ul>
+<li>内容: AES、ブロック暗号、ECBモード</li>
+<li>量子計算機に弱い公開鍵暗号: いいえ</li>
+<li>CRYPTREC暗号リスト: 電子政府推奨暗号(表1)</li>
+<li>場所: py/app.py:9, java/Crypto.java:3</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>py/app.py:9: c = Cipher(algorithms.AES(k), modes.ECB()) / java/Crypto.java:3: Cipher c = Cipher.getInstance(&quot;AES&quot;);</code></li>
+<li>推奨する移行先: GCMやCCMなどの認証付き暗号モード</li>
+</ul>
+<div class='finding'><p><span class="sev sev-review">要確認</span> <strong>暗号利用モードが掲載なし</strong></p><p>この暗号利用モードはCRYPTREC暗号リストに掲載されていません(掲載はCBC・CFB・CTR・OFB・XTS・CCM・GCM)。ECBモードは同じ平文から同じ暗号文ができるため、特に注意が必要です。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0001-2022r2.pdf'>電子政府における調達のために参照すべき暗号のリスト(CRYPTREC暗号リスト)LS-0001-2022R2</a> — 表1 現行暗号リスト(暗号利用モード)(ルール <code>JP-CRYPTREC-MODE</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-review">要確認</span> <strong>鍵長などが分からず強度を判定できない</strong></p><p>CBOMに鍵長・曲線・出力長の情報がないため、セキュリティ強度を判定できませんでした。実際の設定を確認してください。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0003-2022r1.pdf'>暗号強度要件(アルゴリズム及び鍵長選択)に関する設定基準 LS-0003-2022R1</a> — 表2〜表4(アルゴリズムと鍵長の対応)(ルール <code>JP-LS0003-UNKNOWN</code>)</p>
+</div>
+<p class='note'>補足: 鍵長をCBOMから判別できませんでした。</p>
+<p class='note'>補足: Cipher.getInstance(&quot;AES&quot;) はモードを省略しているため、多くの環境で既定のECBモードになります。</p>
+<h3 id='a19'>19. AES-GCM <span class="sev sev-review">要確認</span></h3><ul>
+<li>内容: AES、認証付き暗号、GCMモード</li>
+<li>量子計算機に弱い公開鍵暗号: いいえ</li>
+<li>CRYPTREC暗号リスト: 電子政府推奨暗号(表1)</li>
+<li>場所: py/app.py:12</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>py/app.py:12: good = AES.new(k, AES.MODE_GCM)</code></li>
+</ul>
+<div class='finding'><p><span class="sev sev-review">要確認</span> <strong>鍵長などが分からず強度を判定できない</strong></p><p>CBOMに鍵長・曲線・出力長の情報がないため、セキュリティ強度を判定できませんでした。実際の設定を確認してください。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0003-2022r1.pdf'>暗号強度要件(アルゴリズム及び鍵長選択)に関する設定基準 LS-0003-2022R1</a> — 表2〜表4(アルゴリズムと鍵長の対応)(ルール <code>JP-LS0003-UNKNOWN</code>)</p>
+</div>
+<p class='note'>補足: 鍵長をCBOMから判別できませんでした。</p>
+<h3 id='a20'>20. SHA256 <span class="sev sev-review">要確認</span></h3><ul>
+<li>内容: SHA-2、ハッシュ関数、出力256ビット</li>
+<li>セキュリティ強度(古典計算機に対して): 128ビット</li>
+<li>量子計算機に弱い公開鍵暗号: いいえ</li>
+<li>CRYPTREC暗号リスト: 電子政府推奨暗号(表1)</li>
+<li>場所: c/enc.c:4</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>c/enc.c:4: EVP_DigestInit_ex(md, EVP_sha256(), NULL);</code></li>
+<li>推奨する移行先: SHA-384/512またはSHA3-384/512(長期の保護)</li>
+</ul>
+<div class='finding'><p><span class="sev sev-review">要確認</span> <strong>128ビット相当の共通鍵暗号・ハッシュ関数(より強い鍵長を検討)</strong></p><p>量子計算機による探索の効率化(Groverのアルゴリズムなど)を踏まえ、政府の中間とりまとめは128ビット相当の鍵長について、より強度の高い鍵長への変更を検討するよう求めています。米国NISTはAES-128を引き続き承認しており、日本の方針とは異なる点に注意してください。</p>
+<p class='src'>根拠: <a href='https://atmarkit.itmedia.co.jp/ait/articles/2512/08/news045.html'>政府機関等における耐量子計算機暗号(PQC)への移行について(中間とりまとめ)</a> — 共通鍵暗号・ハッシュ関数の扱い(ルール <code>JP-NCO-SYM-128</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-info">情報</span> <strong>量子計算機を考慮した推奨(表2)には含まれない鍵長・出力長</strong></p><p>表2(PQCリスト)に掲載されている共通鍵暗号・ハッシュ関数は、AES-192/256、SHA-384/512、SHA3-384/512です。長期間守るデータには、これらへの切り替えを検討してください。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0001-2022r2.pdf'>電子政府における調達のために参照すべき暗号のリスト(CRYPTREC暗号リスト)LS-0001-2022R2</a> — 表2 耐量子計算機暗号(PQC)リスト(共通鍵暗号・ハッシュ関数)(ルール <code>JP-CRYPTREC-PQC-SYM</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-info">情報</span> <strong>128ビット強度は2040年まで利用可</strong></p><p>128ビット強度は2040年まで新規の保護に使えます。システムを2041年以降も使う場合は、192ビット以上が必要です(--operation-end-year で運用終了年を指定すると判定に反映されます)。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0003-2022r1.pdf'>暗号強度要件(アルゴリズム及び鍵長選択)に関する設定基準 LS-0003-2022R1</a> — 表5 新規生成の利用期間(128ビット)(ルール <code>JP-LS0003-128</code>)</p>
+</div>
+<h3 id='a21'>21. aes-128-ecb <span class="sev sev-review">要確認</span></h3><ul>
+<li>内容: AES、ブロック暗号、鍵長128ビット、ECBモード</li>
+<li>セキュリティ強度(古典計算機に対して): 128ビット</li>
+<li>量子計算機に弱い公開鍵暗号: いいえ</li>
+<li>CRYPTREC暗号リスト: 電子政府推奨暗号(表1)</li>
+<li>場所: js/index.ts:3</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>js/index.ts:3: const c = crypto.createCipheriv(&quot;aes-128-ecb&quot;, k, null);</code></li>
+<li>推奨する移行先: GCMやCCMなどの認証付き暗号モード</li>
+</ul>
+<div class='finding'><p><span class="sev sev-review">要確認</span> <strong>暗号利用モードが掲載なし</strong></p><p>この暗号利用モードはCRYPTREC暗号リストに掲載されていません(掲載はCBC・CFB・CTR・OFB・XTS・CCM・GCM)。ECBモードは同じ平文から同じ暗号文ができるため、特に注意が必要です。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0001-2022r2.pdf'>電子政府における調達のために参照すべき暗号のリスト(CRYPTREC暗号リスト)LS-0001-2022R2</a> — 表1 現行暗号リスト(暗号利用モード)(ルール <code>JP-CRYPTREC-MODE</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-review">要確認</span> <strong>128ビット相当の共通鍵暗号・ハッシュ関数(より強い鍵長を検討)</strong></p><p>量子計算機による探索の効率化(Groverのアルゴリズムなど)を踏まえ、政府の中間とりまとめは128ビット相当の鍵長について、より強度の高い鍵長への変更を検討するよう求めています。米国NISTはAES-128を引き続き承認しており、日本の方針とは異なる点に注意してください。</p>
+<p class='src'>根拠: <a href='https://atmarkit.itmedia.co.jp/ait/articles/2512/08/news045.html'>政府機関等における耐量子計算機暗号(PQC)への移行について(中間とりまとめ)</a> — 共通鍵暗号・ハッシュ関数の扱い(ルール <code>JP-NCO-SYM-128</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-info">情報</span> <strong>量子計算機を考慮した推奨(表2)には含まれない鍵長・出力長</strong></p><p>表2(PQCリスト)に掲載されている共通鍵暗号・ハッシュ関数は、AES-192/256、SHA-384/512、SHA3-384/512です。長期間守るデータには、これらへの切り替えを検討してください。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0001-2022r2.pdf'>電子政府における調達のために参照すべき暗号のリスト(CRYPTREC暗号リスト)LS-0001-2022R2</a> — 表2 耐量子計算機暗号(PQC)リスト(共通鍵暗号・ハッシュ関数)(ルール <code>JP-CRYPTREC-PQC-SYM</code>)</p>
+</div>
+<div class='finding'><p><span class="sev sev-info">情報</span> <strong>128ビット強度は2040年まで利用可</strong></p><p>128ビット強度は2040年まで新規の保護に使えます。システムを2041年以降も使う場合は、192ビット以上が必要です(--operation-end-year で運用終了年を指定すると判定に反映されます)。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0003-2022r1.pdf'>暗号強度要件(アルゴリズム及び鍵長選択)に関する設定基準 LS-0003-2022R1</a> — 表5 新規生成の利用期間(128ビット)(ルール <code>JP-LS0003-128</code>)</p>
+</div>
+<h3>22. HMAC-SHA256 <span class="sev sev-ok">問題なし</span></h3><ul>
+<li>内容: HMAC、メッセージ認証コード、ハッシュSHA-256</li>
+<li>セキュリティ強度(古典計算機に対して): 256ビット</li>
+<li>量子計算機に弱い公開鍵暗号: いいえ</li>
+<li>CRYPTREC暗号リスト: 電子政府推奨暗号(表1)</li>
+<li>場所: py/app.py:10, java/Crypto.java:9</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>py/app.py:10: mac = hmac.new(k, msg, hashlib.sha256) / java/Crypto.java:9: Mac m = Mac.getInstance(&quot;HmacSHA256&quot;);</code></li>
+</ul>
+<h3>23. ML-KEM-768 <span class="sev sev-ok">問題なし</span></h3><ul>
+<li>内容: ML-KEM (ML-KEM-768)、鍵カプセル化(KEM)</li>
+<li>量子計算機に弱い公開鍵暗号: いいえ</li>
+<li>CRYPTREC暗号リスト: PQCリスト(表2)</li>
+<li>場所: go/main.go:12, go/main.go:13, conf/sshd_config:1</li>
+<li>見つけた方法: ソースコードの走査</li>
+<li>見つけた根拠: <code>go/main.go:12: dk, _ := mlkem.GenerateKey768() / go/main.go:13: cfg := &amp;tls.Config{MinVersion: tls.VersionTLS10, CurvePreferences: []tls.CurveID{tls.X25519MLKEM768}} / conf/sshd_config:1: KexAlgorithms mlkem768x25519-sha256,curve25519-sha256,diffie-hellman-group14-sha256,diffie-hellman-group1-sha1</code></li>
+</ul>
+<div class='finding'><p><span class="sev sev-ok">問題なし</span> <strong>CRYPTREC PQCリスト(表2)に掲載</strong></p><p>2026年3月の改定で追加された、表2 耐量子計算機暗号(PQC)リストに掲載されている方式です。</p>
+<p class='src'>根拠: <a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0001-2022r2.pdf'>電子政府における調達のために参照すべき暗号のリスト(CRYPTREC暗号リスト)LS-0001-2022R2</a> — 表2 耐量子計算機暗号(PQC)リスト(ルール <code>JP-CRYPTREC-PQC-LISTED</code>)</p>
+</div>
+<h2>根拠文書</h2><ul>
+<li><a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0001-2022r2.pdf'>電子政府における調達のために参照すべき暗号のリスト(CRYPTREC暗号リスト)LS-0001-2022R2</a>(デジタル庁・総務省・経済産業省、2026-03-30) — 2026年3月30日の改定で、電子政府推奨暗号リストに「表2 耐量子計算機暗号(PQC)リスト」が追加された。</li>
+<li><a href='https://www.cryptrec.go.jp/list/cryptrec-ls-0003-2022r1.pdf'>暗号強度要件(アルゴリズム及び鍵長選択)に関する設定基準 LS-0003-2022R1</a>(CRYPTREC、2022-03) — セキュリティ強度ごとの利用期間と、アルゴリズム・鍵長と強度の対応を定めた基準。量子計算機の影響は強度評価に含めていない。</li>
+<li><a href='https://atmarkit.itmedia.co.jp/ait/articles/2512/08/news045.html'>政府機関等における耐量子計算機暗号(PQC)への移行について(中間とりまとめ)</a>(内閣官房国家サイバー統括室、2025-11-20) — URLは@ITによる解説記事。原則2035年までに移行、2026年度に工程表を策定。</li>
+<li><a href='https://www.rfc-editor.org/rfc/rfc8996'>RFC 8996: Deprecating TLS 1.0 and TLS 1.1</a>(IETF、2021-03) — TLS 1.0とTLS 1.1を廃止し、使ってはならない(MUST NOT)とした。</li>
+</ul>
+<h2>注意事項</h2><p class='disclaimer'>このレポートは、公開されている規制文書に基づいて機械的に判定した結果であり、法的な助言ではありません。CBOMに含まれない暗号は判定されません。最終的な判断は、根拠文書の原文を確認のうえ、各組織の責任で行ってください。</p></body></html>

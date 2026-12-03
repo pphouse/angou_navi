@@ -1,27 +1,96 @@
 # 暗号移行ナビ(angou-navi)
 
-CBOM(暗号部品表)を読み込み、**日本の規制と期限**に照らして判定し、耐量子計算機暗号(PQC)への**移行計画レポート**を日本語で作るツールです。
+システムのどこでどの暗号を使っているかを洗い出し、**日本の規制と期限**に照らして判定して、耐量子計算機暗号(PQC)への**移行計画レポート**を日本語で作るツールです。
 
-- **データを外に出さない:** 手元やCIの中だけで動きます。外部と通信しません。
+暗号の専門知識や、特別な準備は要りません。手元にあるものから始められます。
+
+| 手元にあるもの | 使うコマンド | 分かること |
+| --- | --- | --- |
+| 何もない(開発は委託先) | `angou-navi survey` | 委託先・各部署に配る**Excelの調査票**を作り、回答を読み込んで判定 |
+| 自社のWebサイト・サーバー | `angou-navi tls` | **ドメインを入れるだけ**で、TLSの版・鍵交換(PQC対応の有無)・証明書を判定 |
+| ソースコード | `angou-navi code` | Python・Java・JavaScript・Go・C、nginx・Apache・SSHの設定、証明書・鍵ファイルを**走査**して判定 |
+| CBOM(暗号部品表) | `angou-navi scan` | CycloneDX形式のCBOMを判定 |
+
+- **データを外に出さない:** 手元やCIの中だけで動きます。`tls` コマンドが指定したサーバーに接続する以外、外部と通信しません。
 - **暗号そのものには触れない:** 鍵や暗号処理は扱いません。判定と根拠の提示だけを行います。
 - **根拠をすべて示す:** すべての判定に、根拠文書と該当箇所を付けます。判定ルールは [docs/RULES.md](docs/RULES.md) で公開しています。
-- **依存パッケージなし:** Python 3.11以上の標準ライブラリだけで動きます。
 
 > 判定結果は、公開されている規制文書に基づく判断の補助であり、法的な助言ではありません。
 
 公式サイト: https://pphouse.github.io/angou-ikou-navi/
 
-## 何が分かるか
+## インストール
+
+```sh
+pip install "angou-navi[excel] @ git+https://github.com/pphouse/angou-navi"
+```
+
+Python 3.11以上で動きます。調査票(Excel)を使わないなら `[excel]` は不要で、その場合は追加のパッケージなしで動きます。
+
+## 使い方
+
+### 委託先・各部署への調査票(ソースコードが手元になくても使える)
+
+```sh
+# 1. 調査票を作る(記入方法・記入例・選択肢つき)
+angou-navi survey new -o 暗号の利用状況調査票.xlsx
+
+# 2. 委託先・各部署に配り、「回答」シートに記入してもらう
+
+# 3. 返ってきた調査票をまとめて読み込み、レポートを作る
+angou-navi survey read 回答_A社.xlsx 回答_B社.xlsx 回答_情報システム部.xlsx -o report.html
+```
+
+調査票では、暗号方式や用途を一覧から選べます。分からない項目は「不明」のままで構いません。「守るデータの保存期間」が10年以上の利用箇所は、後から解読される攻撃(Harvest Now, Decrypt Later)の影響を受けやすいため、優先度を上げて判定します。
+
+### 自社サーバーのTLS・証明書
+
+```sh
+angou-navi tls www.example.co.jp api.example.co.jp:8443 -o report.html
+```
+
+対応しているTLSの版、TLS 1.3の鍵交換グループ(X25519MLKEM768などのPQCハイブリッドに対応しているか)、証明書の署名・公開鍵を調べます。
+
+> 調べてよいのは、自分が管理しているか、調査の許可を得たサーバーだけです。
+
+### ソースコード・設定ファイル・鍵ファイル
+
+```sh
+angou-navi code ./my-project -o report.html
+```
+
+検出した行をレポートにそのまま載せるので、正しいかどうかをその場で確かめられます。正規表現による検出のため、見落としや誤検出があり得ます。`node_modules` や `vendor` などは走査しません。
+
+### CBOM(CycloneDX)
+
+```sh
+angou-navi scan cbom.json -o report.html
+```
+
+[CBOMkit](https://github.com/IBM/cbomkit) や [cdxgen](https://github.com/cdxgen/cdxgen) で作ったCBOMを判定できます。逆に、ほかのコマンドに `--cbom-out cbom.json` を付けると、見つけた利用箇所をCycloneDX形式のCBOMとして書き出せます。
+
+### 共通のオプション
+
+| オプション | 説明 |
+| --- | --- |
+| `-p`, `--profile` | 適用する規則のまとまり。複数指定できます(既定: `jp-gov`) |
+| `-o`, `--output` | レポートの出力先。拡張子(`.md` / `.html` / `.json`)で形式を決めます。HTMLはブラウザで印刷すればPDFになります |
+| `--cbom-out` | 見つけた利用箇所をCycloneDX形式のCBOMとして書き出す |
+| `--operation-end-year` | システムの想定運用終了年。2041年以降なら192ビット以上の強度を求めます |
+| `--as-of` | 判定日(既定: 今日)。将来の時点で何が使えなくなるかを確認できます |
+| `--fail-on` | `review` / `migrate` / `prohibited` 以上の判定があれば終了コード1(CI向け) |
+
+## 判定の結果
 
 | 判定 | 意味 |
 | --- | --- |
-| 利用不可 | 今すぐ置き換えが必要(例: RSA-1024、MD5、SHA-1の署名用途) |
+| 利用不可 | 今すぐ置き換えが必要(例: RSA-1024、MD5、TLS 1.0) |
 | 要移行 | 期限までに置き換えが必要(例: RSA・楕円曲線暗号は原則2035年まで) |
-| 要確認 | 設定や用途の確認が必要(例: AES-128、パディング不明のRSA暗号化) |
+| 要確認 | 設定や用途の確認が必要(例: AES-128、ECBモード、鍵長が分からないもの) |
 | 情報 | 対応は不要だが知っておくべきこと |
 | 問題なし | 現時点の規則では問題なし |
 
-レポートには、優先順位つきの移行リスト(期限・推奨する移行先)と、資産ごとの判定・根拠が入ります。例: [examples/sample-report.md](examples/sample-report.md)
+レポートには、優先順位つきの移行リスト(期限・推奨する移行先)と、利用箇所ごとの判定・根拠・見つけた場所が入ります。例: [examples/sample-report.md](examples/sample-report.md)
 
 ## 対応している規則
 
@@ -32,67 +101,26 @@ CBOM(暗号部品表)を読み込み、**日本の規制と期限**に照らし�
 | `us-federal` | NIST IR 8547最終版(2030年に非推奨、2035年に使用不可)、大統領令14412 |
 | `eu` | EUのPQC協調実施ロードマップ(高リスク用途は2030年末まで) |
 
-## 使い方
+TLS 1.0 / 1.1(RFC 8996で廃止)は、すべてのプロファイルで判定します。
 
-### インストール
-
-```sh
-pip install git+https://github.com/pphouse/angou-navi
-```
-
-### 1. CBOMを作る
-
-既存のオープンソースツールで、CycloneDX形式のCBOMを作ります。
-
-- [CBOMkit](https://github.com/IBM/cbomkit)(Java・Python・Goのソースコード、コンテナイメージ)
-- [cdxgen](https://github.com/cdxgen/cdxgen)(Javaのキーストアや証明書など)
-
-### 2. 判定する
-
-```sh
-# Markdownで表示
-angou-navi scan cbom.json
-
-# HTMLレポート(ブラウザで開いて印刷すればPDFにできます)
-angou-navi scan cbom.json -o report.html
-
-# 金融機関向け + 米国の規則も確認。システムは2045年まで使う想定
-angou-navi scan cbom.json -p jp-finance -p us-federal --operation-end-year 2045 -o report.html
-
-# 機械処理用のJSON
-angou-navi scan cbom.json -o report.json
-
-# 判定ルールと根拠の一覧
-angou-navi rules
-```
-
-主なオプション:
-
-| オプション | 説明 |
-| --- | --- |
-| `-p`, `--profile` | 適用する規則のまとまり。複数指定できます(既定: `jp-gov`) |
-| `-o`, `--output` | 出力先。拡張子(`.md` / `.html` / `.json`)で形式を決めます |
-| `--operation-end-year` | システムの想定運用終了年。2041年以降なら192ビット以上の強度を求めます |
-| `--as-of` | 判定日(既定: 今日)。将来の時点で何が使えなくなるかを確認できます |
-| `--fail-on` | `review` / `migrate` / `prohibited` 以上の判定があれば終了コード1(CI向け) |
-
-### 3. CIに組み込む(GitHub Actions)
+## CIに組み込む(GitHub Actions)
 
 ```yaml
 - uses: pphouse/angou-navi@v0
   with:
-    cbom: cbom.json
+    code: .              # ソースコードを走査する(CBOMがあるなら cbom: cbom.json)
     profile: jp-gov
-    fail-on: prohibited
+    fail-on: prohibited  # 利用不可の暗号が入ったらジョブを失敗させる
 ```
 
 判定結果はジョブの概要(Summary)に表示され、HTMLレポートは成果物(artifact)として保存されます。
 
 ## 判定の仕組み
 
-1. CBOMの名前と属性から、アルゴリズム・鍵長・曲線・パラメータを推定します(ツールによって名前の付け方が違うため、正規化します)。
-2. CRYPTREC 暗号強度要件の設定基準の対応表に従い、古典計算機に対するセキュリティ強度を求めます。
-3. [判定ルール](docs/RULES.md)を順に当てはめ、もっとも重い判定と、もっとも早い期限を採用します。
+1. 入力(調査票・TLS・コード・CBOM)から、暗号の利用箇所を取り出します。
+2. 名前と属性から、アルゴリズム・鍵長・曲線・パラメータを推定します(書き方の違いをそろえます)。
+3. CRYPTREC 暗号強度要件の設定基準の対応表に従い、古典計算機に対するセキュリティ強度を求めます。
+4. [判定ルール](docs/RULES.md)を順に当てはめ、もっとも重い判定と、もっとも早い期限を採用します。
 
 判定できなかった項目(鍵長が不明など)は「要確認」として、その理由をレポートに書きます。
 
@@ -103,7 +131,7 @@ angou-navi rules
 ## 開発
 
 ```sh
-pip install -e . pytest
+pip install -e ".[excel]" pytest
 pytest
 python scripts/gen_rules_doc.py   # ルールを変えたら docs/RULES.md を作り直す
 ```
