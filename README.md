@@ -22,7 +22,7 @@
 ## インストール
 
 ```sh
-pip install "angou-navi[excel] @ git+https://github.com/pphouse/angou-navi"
+pip install "angou-navi[excel] @ git+https://github.com/pphouse/angou_navi"
 ```
 
 Python 3.11以上で動きます。調査票(Excel)を使わないなら `[excel]` は不要で、その場合は追加のパッケージなしで動きます。
@@ -106,7 +106,7 @@ TLS 1.0 / 1.1(RFC 8996で廃止)は、すべてのプロファイルで判定し
 ## CIに組み込む(GitHub Actions)
 
 ```yaml
-- uses: pphouse/angou-navi@v0
+- uses: pphouse/angou_navi@v0
   with:
     code: .              # ソースコードを走査する(CBOMがあるなら cbom: cbom.json)
     profile: jp-gov

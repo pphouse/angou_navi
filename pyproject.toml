@@ -22,6 +22,7 @@ excel = ["openpyxl>=3.1"]
 
 [project.urls]
 Homepage = "https://pphouse.github.io/angou-ikou-navi/"
+Repository = "https://github.com/pphouse/angou_navi"
 
 [project.scripts]
 angou-navi = "angou_navi.cli:main"
