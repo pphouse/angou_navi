@@ -1,0 +1,42 @@
+# CRYPTREC暗号リスト LS-0001-2022R2(最終更新 2026年3月30日)の掲載状況。
+# 出典: https://www.cryptrec.go.jp/list/cryptrec-ls-0001-2022r2.pdf
+# 名前は normalize.cryptrec_names() が返す表記にそろえている。
+
+# 電子政府推奨暗号リスト 表1 現行暗号リスト
+e_gov = [
+  # 公開鍵暗号(署名)。RSA署名はRSA-PSS・RSASSA-PKCS1-v1_5のどちらも表1なので、パディング不明でも表1とする
+  "DSA", "ECDSA", "EdDSA", "RSA-PSS", "RSASSA-PKCS1-v1_5", "RSA署名",
+  # 公開鍵暗号(守秘)
+  "RSA-OAEP",
+  # 公開鍵暗号(鍵共有)
+  "DH", "ECDH",
+  # 共通鍵暗号
+  "AES", "Camellia", "KCipher-2",
+  # ハッシュ関数
+  "SHA-256", "SHA-384", "SHA-512", "SHA-512/256", "SHA3-256", "SHA3-384", "SHA3-512", "SHAKE128", "SHAKE256",
+  # 暗号利用モード(秘匿モード・認証付き秘匿モード)
+  "CBC", "CFB", "CTR", "OFB", "XTS", "CCM", "GCM",
+  # メッセージ認証コード
+  "CMAC", "HMAC",
+  # 認証暗号
+  "ChaCha20-Poly1305",
+]
+
+# 電子政府推奨暗号リスト 表2 耐量子計算機暗号(PQC)リスト
+# 2026年3月時点で署名は「該当なし」。
+pqc = ["ML-KEM-768", "ML-KEM-1024", "AES-192", "AES-256", "SHA-384", "SHA-512", "SHA3-384", "SHA3-512"]
+
+# 推奨候補暗号リスト
+candidate = [
+  "PSEC-KEM",
+  "CIPHERUNICORN-E", "Hierocrypt-L1", "MISTY1",
+  "CIPHERUNICORN-A", "CLEFIA", "Hierocrypt-3",
+  "Enocoro-128v2", "MUGI", "MULTI-S01",
+  "PC-MAC-AES",
+]
+
+# 運用監視暗号リスト(互換性維持のための継続利用のみ容認)
+monitored = ["RSAES-PKCS1-v1_5", "3-key Triple DES", "RIPEMD-160", "SHA-1", "CBC-MAC"]
+
+# パディングが分からないRSA暗号化は、RSA-OAEP(表1)とRSAES-PKCS1-v1_5(運用監視)のどちらか判別できないため要確認とする
+ambiguous_e_gov = ["RSA暗号化", "RSA"]

@@ -1,0 +1,57 @@
+name: "暗号移行ナビ (angou-navi)"
+description: "CBOMを日本の規制と期限に照らして判定し、PQC移行レポートを作ります。"
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  cbom:
+    description: "CycloneDX形式のCBOM(JSON)のパス"
+    required: true
+  profile:
+    description: "適用する規則のまとまり。カンマ区切りで複数指定(jp-gov, jp-finance, us-federal, eu)"
+    required: false
+    default: "jp-gov"
+  fail-on:
+    description: "この判定以上があればジョブを失敗させる(review / migrate / prohibited)。空なら失敗させない"
+    required: false
+    default: ""
+  operation-end-year:
+    description: "システムの想定運用終了年(例: 2045)"
+    required: false
+    default: ""
+  report:
+    description: "HTMLレポートの出力先"
+    required: false
+    default: "angou-navi-report.html"
+
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Install angou-navi
+      shell: bash
+      run: pip install --quiet "${{ github.action_path }}"
+    - name: Scan CBOM
+      shell: bash
+      env:
+        CBOM: ${{ inputs.cbom }}
+        PROFILES: ${{ inputs.profile }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        END_YEAR: ${{ inputs.operation-end-year }}
+        REPORT: ${{ inputs.report }}
+      run: |
+        args=(scan "$CBOM" -o "$REPORT")
+        IFS=',' read -ra ps <<< "$PROFILES"
+        for p in "${ps[@]}"; do args+=(-p "$(echo "$p" | xargs)"); done
+        [ -n "$END_YEAR" ] && args+=(--operation-end-year "$END_YEAR")
+        [ -n "$FAIL_ON" ] && args+=(--fail-on "$FAIL_ON")
+        angou-navi "${args[@]}"
+    - name: Upload report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: angou-navi-report
+        path: ${{ inputs.report }}

@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "angou-navi"
+version = "0.1.0"
+description = "CBOM(暗号部品表)を日本の規制と期限に照らして判定し、耐量子計算機暗号(PQC)への移行計画レポートを作るツール"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = []
+keywords = ["CBOM", "CycloneDX", "PQC", "post-quantum", "CRYPTREC", "NIST IR 8547", "耐量子計算機暗号"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: Security :: Cryptography",
+  "Natural Language :: Japanese",
+]
+
+[project.urls]
+Homepage = "https://pphouse.github.io/angou-ikou-navi/"
+
+[project.scripts]
+angou-navi = "angou_navi.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+angou_navi = ["data/*.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

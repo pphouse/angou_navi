@@ -1,0 +1,305 @@
+# 判定ルール。
+#
+# 各ルールの書き方:
+#   id        ルールの識別子(変更しない)
+#   profiles  このルールを使うプロファイル(jp-gov / jp-finance / us-federal / eu)
+#   source    sources.toml の id
+#   section   根拠文書の該当箇所
+#   when      当てはまる条件(すべて満たしたときに適用)
+#   severity  判定(ok / info / review / migrate / prohibited)
+#   phases    日付で判定が変わる場合に使う。上から順に、判定日が until 以前なら その severity
+#   deadline  移行の期限(年、または年月日)
+#   message   レポートに出す説明
+#
+# when で使える条件:
+#   quantum_vulnerable, pqc (真偽)
+#   family_in, kind_in, param_set_in, sig_hash_in (リスト)
+#   strength_lt, strength_eq, strength_ge (整数), strength_unknown (真偽)
+#   cryptrec_in (リスト: e_gov / pqc / candidate / monitored / unlisted / ambiguous)
+#   pqc_table (真偽: CRYPTREC表2に載っているか。AES・SHA-2・SHA-3・ML-KEMのみ対象)
+#   mode_unlisted (真偽: 利用モードがCRYPTREC暗号リストにない)
+#   op_end_year_gt (整数: --operation-end-year がこの年より後)
+#   op_end_year_le_or_none (整数: --operation-end-year がこの年以前か、指定なし)
+
+# ===========================================================================
+# 日本: CRYPTREC暗号リスト(LS-0001-2022R2)
+# ===========================================================================
+
+[[rule]]
+id = "JP-CRYPTREC-MONITORED"
+profiles = ["jp-gov", "jp-finance"]
+source = "cryptrec-ls0001"
+section = "運用監視暗号リスト"
+when = { cryptrec_in = ["monitored"] }
+severity = "migrate"
+title = "CRYPTREC運用監視暗号リストに掲載"
+message = "運用監視暗号リストの暗号は、互換性維持のための継続利用のみ容認されています。代わりの暗号があれば速やかに対応し、新しいデータから順に切り替えてください(LS-0003「移行の考え方」)。"
+
+[[rule]]
+id = "JP-CRYPTREC-UNLISTED"
+profiles = ["jp-gov", "jp-finance"]
+source = "cryptrec-ls0001"
+section = "電子政府推奨暗号リスト・推奨候補暗号リスト・運用監視暗号リスト"
+when = { cryptrec_in = ["unlisted"], pqc = false }
+severity = "review"
+title = "CRYPTREC暗号リストに掲載なし"
+message = "CRYPTREC暗号リストのどのリストにも掲載されていない暗号です。政府調達で参照すべき暗号には当たりません。掲載されている暗号への置き換えを検討してください。"
+
+[[rule]]
+id = "JP-CRYPTREC-AMBIGUOUS-RSA"
+profiles = ["jp-gov", "jp-finance"]
+source = "cryptrec-ls0001"
+section = "表1 現行暗号リスト(公開鍵暗号)、運用監視暗号リスト"
+when = { cryptrec_in = ["ambiguous"] }
+severity = "review"
+title = "RSAのパディング方式が不明"
+message = "RSAのパディング方式がCBOMから分かりません。暗号化の場合、RSA-OAEPは表1に、RSAES-PKCS1-v1_5は運用監視暗号リストに掲載されており、扱いが異なります。実際の方式を確認してください。"
+
+[[rule]]
+id = "JP-CRYPTREC-MODE"
+profiles = ["jp-gov", "jp-finance"]
+source = "cryptrec-ls0001"
+section = "表1 現行暗号リスト(暗号利用モード)"
+when = { mode_unlisted = true }
+severity = "review"
+title = "暗号利用モードが掲載なし"
+message = "この暗号利用モードはCRYPTREC暗号リストに掲載されていません(掲載はCBC・CFB・CTR・OFB・XTS・CCM・GCM)。ECBモードは同じ平文から同じ暗号文ができるため、特に注意が必要です。"
+
+[[rule]]
+id = "JP-CRYPTREC-PQC-LISTED"
+profiles = ["jp-gov", "jp-finance"]
+source = "cryptrec-ls0001"
+section = "表2 耐量子計算機暗号(PQC)リスト"
+when = { family_in = ["ML-KEM"], pqc_table = true }
+severity = "ok"
+title = "CRYPTREC PQCリスト(表2)に掲載"
+message = "2026年3月の改定で追加された、表2 耐量子計算機暗号(PQC)リストに掲載されている方式です。"
+
+[[rule]]
+id = "JP-CRYPTREC-PQC-MLKEM512"
+profiles = ["jp-gov", "jp-finance"]
+source = "cryptrec-ls0001"
+section = "表2 耐量子計算機暗号(PQC)リスト"
+when = { family_in = ["ML-KEM"], pqc_table = false }
+severity = "review"
+title = "ML-KEMのパラメータが表2にない"
+message = "表2に掲載されているML-KEMはML-KEM-768(Category 3)とML-KEM-1024(Category 5)です。それ以外のパラメータ(ML-KEM-512など)、またはパラメータが不明な場合は確認してください。"
+
+[[rule]]
+id = "JP-CRYPTREC-PQC-SIG-PENDING"
+profiles = ["jp-gov", "jp-finance"]
+source = "cryptrec-pqc-2026-pc"
+section = "CRYPTREC暗号リスト改定案(PQC対応)"
+when = { family_in = ["ML-DSA", "SLH-DSA"] }
+severity = "info"
+title = "PQC署名はCRYPTREC暗号リストの改定待ち"
+message = "2026年3月時点の表2では、署名は「該当なし」です。ML-DSA・SLH-DSAなどを加える改定案が2026年10〜11月に意見募集されており、改定が確定したらこのルールを更新します。"
+
+[[rule]]
+id = "JP-CRYPTREC-PQC-OTHER"
+profiles = ["jp-gov", "jp-finance"]
+source = "cryptrec-ls0001"
+section = "表2 耐量子計算機暗号(PQC)リスト"
+when = { family_in = ["FN-DSA", "LMS", "XMSS", "HQC"] }
+severity = "info"
+title = "CRYPTREC暗号リストに未掲載のPQC"
+message = "耐量子計算機暗号ですが、2026年3月時点のCRYPTREC暗号リストには掲載されていません。"
+
+[[rule]]
+id = "JP-CRYPTREC-PQC-SYM"
+profiles = ["jp-gov", "jp-finance"]
+source = "cryptrec-ls0001"
+section = "表2 耐量子計算機暗号(PQC)リスト(共通鍵暗号・ハッシュ関数)"
+when = { family_in = ["AES", "SHA-2", "SHA-3"], pqc_table = false, strength_ge = 112 }
+severity = "info"
+title = "量子計算機を考慮した推奨(表2)には含まれない鍵長・出力長"
+message = "表2(PQCリスト)に掲載されている共通鍵暗号・ハッシュ関数は、AES-192/256、SHA-384/512、SHA3-384/512です。長期間守るデータには、これらへの切り替えを検討してください。"
+
+# ===========================================================================
+# 日本: 暗号強度要件に関する設定基準(LS-0003-2022R1)
+# 量子計算機の影響は含まない、古典計算機に対する強度の基準
+# ===========================================================================
+
+[[rule]]
+id = "JP-LS0003-BELOW-112"
+profiles = ["jp-gov", "jp-finance"]
+source = "cryptrec-ls0003"
+section = "表2〜表4(強度の対応)、表5(新規生成の利用期間)"
+when = { strength_lt = 112 }
+severity = "prohibited"
+title = "セキュリティ強度が112ビット未満"
+message = "セキュリティ強度が112ビットに満たないため、新規の暗号化・署名には使えません。RSAなら3072ビット以上、楕円曲線ならP-256以上、ブロック暗号ならAESなどへ移行してください。"
+
+[[rule]]
+id = "JP-LS0003-112"
+profiles = ["jp-gov", "jp-finance"]
+source = "cryptrec-ls0003"
+section = "表5 新規生成の利用期間(112ビット)"
+when = { strength_eq = 112 }
+phases = [
+  { until = "2030-12-31", severity = "migrate", note = "2030年までは、既存システムとの互換性維持などに限って許容されます。" },
+  { until = "2040-12-31", severity = "migrate", note = "2031〜2040年は移行完遂期間です。" },
+  { severity = "prohibited", note = "2041年以降は利用できません。" },
+]
+deadline = "2030"
+title = "セキュリティ強度112ビット(2030年まで限定的に許容)"
+message = "112ビット強度(RSA-2048、P-224、3-key Triple DESなど)は、2030年までは互換性維持などに限って許容され、2031年以降は移行完遂期間、2041年以降は利用不可です。新規の保護には128ビット以上を選んでください。"
+
+[[rule]]
+id = "JP-LS0003-128-LONG"
+profiles = ["jp-gov", "jp-finance"]
+source = "cryptrec-ls0003"
+section = "表5 新規生成の利用期間(128ビット)、運用寿命の考え方"
+when = { strength_eq = 128, op_end_year_gt = 2040 }
+severity = "migrate"
+deadline = "2040"
+title = "運用が2041年以降に及ぶのに128ビット強度"
+message = "想定運用終了年が2041年以降のシステムは、192ビット以上の強度をサポートする必要があります。128ビット強度は2040年まで利用可です。"
+
+[[rule]]
+id = "JP-LS0003-128"
+profiles = ["jp-gov", "jp-finance"]
+source = "cryptrec-ls0003"
+section = "表5 新規生成の利用期間(128ビット)"
+when = { strength_eq = 128, op_end_year_le_or_none = 2040, quantum_vulnerable = false }
+severity = "info"
+title = "128ビット強度は2040年まで利用可"
+message = "128ビット強度は2040年まで新規の保護に使えます。システムを2041年以降も使う場合は、192ビット以上が必要です(--operation-end-year で運用終了年を指定すると判定に反映されます)。"
+
+[[rule]]
+id = "JP-LS0003-UNKNOWN"
+profiles = ["jp-gov", "jp-finance"]
+source = "cryptrec-ls0003"
+section = "表2〜表4(アルゴリズムと鍵長の対応)"
+when = { strength_unknown = true, pqc = false, kind_in = ["signature", "pke", "key-agree", "public-key", "block-cipher", "ae", "stream-cipher", "hash"] }
+severity = "review"
+title = "鍵長などが分からず強度を判定できない"
+message = "CBOMに鍵長・曲線・出力長の情報がないため、セキュリティ強度を判定できませんでした。実際の設定を確認してください。"
+
+# ===========================================================================
+# 日本: 政府機関等のPQC移行方針(国家サイバー統括室 中間とりまとめ)
+# ===========================================================================
+
+[[rule]]
+id = "JP-NCO-QV-2035"
+profiles = ["jp-gov", "jp-finance"]
+source = "nco-2025"
+section = "移行の目標時期・優先順位"
+when = { quantum_vulnerable = true }
+severity = "migrate"
+deadline = "2035"
+title = "量子計算機に弱い公開鍵暗号(政府方針: 原則2035年までに移行)"
+message = "政府機関等は原則2035年までに耐量子計算機暗号(PQC)へ移行する方針です。機微な情報や長期間の保護が必要な情報を扱うシステムは、より早い移行を検討するとされています。工程表は2026年度に策定されます。"
+
+[[rule]]
+id = "JP-NCO-SYM-128"
+profiles = ["jp-gov", "jp-finance"]
+source = "nco-2025"
+section = "共通鍵暗号・ハッシュ関数の扱い"
+when = { strength_eq = 128, kind_in = ["block-cipher", "ae", "stream-cipher", "hash"] }
+severity = "review"
+title = "128ビット相当の共通鍵暗号・ハッシュ関数(より強い鍵長を検討)"
+message = "量子計算機による探索の効率化(Groverのアルゴリズムなど)を踏まえ、政府の中間とりまとめは128ビット相当の鍵長について、より強度の高い鍵長への変更を検討するよう求めています。米国NISTはAES-128を引き続き承認しており、日本の方針とは異なる点に注意してください。"
+
+# ===========================================================================
+# 日本: 金融庁 検討会報告書
+# ===========================================================================
+
+[[rule]]
+id = "JP-FSA-QV"
+profiles = ["jp-finance"]
+source = "fsa-2024"
+section = "対応時期の目安(報告書 p.9, p.48)"
+when = { quantum_vulnerable = true }
+severity = "migrate"
+deadline = "2035"
+title = "量子計算機に弱い公開鍵暗号(金融: 2030年代半ばが目安)"
+message = "金融庁の検討会報告書は、各組織内の優先度の高いシステムについて、2030年代半ばを目安にPQCのアルゴリズムを利用可能な状態にすることが望ましいとしています。情報資産を洗い出し、重要性に応じて優先順位を付けてください。"
+
+# ===========================================================================
+# 米国: NIST IR 8547 と大統領令14412
+# ===========================================================================
+
+[[rule]]
+id = "US-NIST-QV"
+profiles = ["us-federal"]
+source = "nist-ir8547"
+section = "量子計算機に弱い公開鍵暗号の非推奨・使用不可の時期"
+when = { quantum_vulnerable = true }
+phases = [
+  { until = "2030-12-31", severity = "migrate", note = "2030年より後は非推奨になります。" },
+  { until = "2035-12-31", severity = "migrate", note = "現在は非推奨です。2035年より後は使用不可になります。" },
+  { severity = "prohibited", note = "使用不可です。" },
+]
+deadline = "2030"
+title = "量子計算機に弱い公開鍵暗号(NIST: 2030年に非推奨、2035年に使用不可)"
+message = "NIST IR 8547最終版では、RSA・ECDSA・EdDSA・DH・ECDHなど量子計算機に弱い公開鍵暗号は、鍵長にかかわらず2030年より後に非推奨、2035年より後に使用不可となります。"
+
+[[rule]]
+id = "US-NIST-SHA1"
+profiles = ["us-federal"]
+source = "nist-ir8547-sha1"
+section = "SHA-1の扱い"
+when = { family_in = ["SHA-1"] }
+severity = "migrate"
+deadline = "2030"
+title = "SHA-1(FIPS検証済みモジュールでは2030年より後に使用不可)"
+message = "SHA-1は、FIPS検証済みの暗号モジュールでは2030年より後に使用不可とされています。SHA-256以上へ移行してください。"
+
+[[rule]]
+id = "US-NIST-SIG-SHA1"
+profiles = ["us-federal"]
+source = "nist-ir8547-sha1"
+section = "SHA-1の扱い"
+when = { sig_hash_in = ["SHA-1", "MD5"] }
+severity = "migrate"
+deadline = "2030"
+title = "署名にSHA-1またはMD5を使用"
+message = "署名で使っているハッシュ関数がSHA-1またはMD5です。SHA-256以上へ移行してください。"
+
+[[rule]]
+id = "US-EO-KEY-ESTABLISHMENT"
+profiles = ["us-federal"]
+source = "us-eo-14412"
+section = "重要な連邦システムの期限(鍵確立)"
+when = { quantum_vulnerable = true, kind_in = ["key-agree", "kem", "pke", "public-key"] }
+severity = "migrate"
+deadline = "2030-12-31"
+title = "鍵確立(大統領令14412: 重要な連邦システムは2030年末までにPQC)"
+message = "大統領令14412は、重要な連邦システムに対し、2030年12月31日までにPQCによる鍵確立を導入するよう求めています。米国政府やその請負業者に納める製品では、この期限が適用される可能性があります。"
+
+[[rule]]
+id = "US-EO-SIGNATURE"
+profiles = ["us-federal"]
+source = "us-eo-14412"
+section = "重要な連邦システムの期限(署名)"
+when = { quantum_vulnerable = true, kind_in = ["signature", "public-key"] }
+severity = "migrate"
+deadline = "2031-12-31"
+title = "署名(大統領令14412: 重要な連邦システムは2031年末までにPQC)"
+message = "大統領令14412は、重要な連邦システムに対し、2031年12月31日までにPQCによる署名を導入するよう求めています。"
+
+[[rule]]
+id = "US-NIST-PQC-OK"
+profiles = ["us-federal"]
+source = "nist-ir8547"
+section = "代替となる標準(FIPS 203/204/205、SP 800-208)"
+when = { family_in = ["ML-KEM", "ML-DSA", "SLH-DSA", "LMS", "XMSS"] }
+severity = "ok"
+title = "NISTが標準化した耐量子計算機暗号"
+message = "NISTが標準化した耐量子計算機暗号です(ML-KEM: FIPS 203、ML-DSA: FIPS 204、SLH-DSA: FIPS 205、LMS・XMSS: ファームウェア署名向け)。ML-KEMは768が既定の推奨パラメータです。"
+
+# ===========================================================================
+# EU: 協調実施ロードマップ
+# ===========================================================================
+
+[[rule]]
+id = "EU-QV"
+profiles = ["eu"]
+source = "eu-roadmap-2025"
+section = "Timeline(2026年末・2030年末・2035年)"
+when = { quantum_vulnerable = true }
+severity = "migrate"
+deadline = "2030-12-31"
+title = "量子計算機に弱い公開鍵暗号(EU: 高リスク用途は2030年末まで)"
+message = "EUのロードマップでは、重要インフラなど高リスク用途は2030年末までにPQCへ移行し、中・低リスク用途の多くも2035年までに移行するとされています。"

@@ -1,0 +1,74 @@
+# 判定ルールの根拠となる文書。
+# ルールを追加・変更するときは、必ずここに根拠を登録し、該当箇所(section)をルール側に書く。
+
+[[source]]
+id = "cryptrec-ls0001"
+title = "電子政府における調達のために参照すべき暗号のリスト(CRYPTREC暗号リスト)LS-0001-2022R2"
+publisher = "デジタル庁・総務省・経済産業省"
+date = "2026-03-30"
+url = "https://www.cryptrec.go.jp/list/cryptrec-ls-0001-2022r2.pdf"
+note = "2026年3月30日の改定で、電子政府推奨暗号リストに「表2 耐量子計算機暗号(PQC)リスト」が追加された。"
+
+[[source]]
+id = "cryptrec-ls0003"
+title = "暗号強度要件(アルゴリズム及び鍵長選択)に関する設定基準 LS-0003-2022R1"
+publisher = "CRYPTREC"
+date = "2022-03"
+url = "https://www.cryptrec.go.jp/list/cryptrec-ls-0003-2022r1.pdf"
+note = "セキュリティ強度ごとの利用期間と、アルゴリズム・鍵長と強度の対応を定めた基準。量子計算機の影響は強度評価に含めていない。"
+
+[[source]]
+id = "cryptrec-pqc-2026-pc"
+title = "CRYPTREC暗号リストの改定(PQC対応)に対する意見募集"
+publisher = "総務省・デジタル庁・経済産業省"
+date = "2026-10-27"
+url = "https://www.soumu.go.jp/menu_news/s-news/01cyber01_02000001_00308.html"
+note = "意見募集は2026年11月11日まで。改定案にはML-DSA・SLH-DSAなどの署名方式が含まれる。2026年12月時点で改定は未確定。"
+
+[[source]]
+id = "nco-2025"
+title = "政府機関等における耐量子計算機暗号(PQC)への移行について(中間とりまとめ)"
+publisher = "内閣官房国家サイバー統括室"
+date = "2025-11-20"
+url = "https://atmarkit.itmedia.co.jp/ait/articles/2512/08/news045.html"
+note = "URLは@ITによる解説記事。原則2035年までに移行、2026年度に工程表を策定。"
+
+[[source]]
+id = "fsa-2024"
+title = "預金取扱金融機関の耐量子計算機暗号への対応に関する検討会 報告書"
+publisher = "金融庁"
+date = "2024-11-26"
+url = "https://www.fsa.go.jp/singi/pqc/houkokusyo.pdf"
+note = "法令に基づく審議会の成果物ではなく、業界の参考資料。"
+
+[[source]]
+id = "nist-ir8547"
+title = "NIST IR 8547 Transition to Post-Quantum Cryptography Standards(最終版)"
+publisher = "NIST"
+date = "2026-10-27"
+url = "https://postquantum.com/security-pqc/nist-ir-8547-final/"
+note = "URLはPostQuantum.comによる最終版の解説。"
+
+[[source]]
+id = "nist-ir8547-sha1"
+title = "NIST IR 8547 Final: PQC Transition(SHA-1の扱いを含む解説)"
+publisher = "Encryption Consulting"
+date = "2026-10"
+url = "https://www.encryptionconsulting.com/nist-ir-8547-final-pqc-transition/"
+note = "SHA-1はFIPS検証済みモジュールでは2030年より後に使用不可とされている。"
+
+[[source]]
+id = "us-eo-14412"
+title = "大統領令14412(Securing the Nation Against Advanced Cryptographic Attacks)"
+publisher = "米国ホワイトハウス"
+date = "2026-06-22"
+url = "https://postquantum.com/security-pqc/nist-ir-8547-final/"
+note = "URLは大統領令の期限をまとめた解説。重要な連邦システムが対象。"
+
+[[source]]
+id = "eu-roadmap-2025"
+title = "A Coordinated Implementation Roadmap for the Transition to Post-Quantum Cryptography"
+publisher = "EU加盟国・欧州委員会(NIS協力グループ)"
+date = "2025-06-23"
+url = "https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography"
+note = "2026年末までに各国が計画、2030年末までに高リスク用途を移行、2035年までに中・低リスク用途の多くを移行。"
