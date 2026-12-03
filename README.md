@@ -106,7 +106,7 @@ TLS 1.0 / 1.1(RFC 8996で廃止)は、すべてのプロファイルで判定し
 ## CIに組み込む(GitHub Actions)
 
 ```yaml
-- uses: pphouse/angou_navi@v0
+- uses: pphouse/angou_navi@main
   with:
     code: .              # ソースコードを走査する(CBOMがあるなら cbom: cbom.json)
     profile: jp-gov
